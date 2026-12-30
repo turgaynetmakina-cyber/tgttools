@@ -22,11 +22,13 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <body>
 <a class="atla" href="#icerik"><?= t('İçeriğe geç') ?></a>
 <?php if (ayar('test_modu')): ?><p class="test"><?= t('Test sürümü: ilanlar gerçek satış için değildir.') ?></p><?php endif ?>
+<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k)) ?>" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
 <header><div class="en">
-  <a class="marka" href="<?= u('/') ?>"><?= $ad ?></a>
+  <a class="marka" href="<?= u('/') ?>"><?= ikon('insert') ?><?= $ad ?></a>
   <nav aria-label="<?= t('Ana menü') ?>">
     <a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a>
-    <?php if (dil() !== 'tr'): ?><a href="<?= u('/nasil') ?>"><?= t('Nasıl çalışır?') ?></a><?php elseif ($f): ?>
+    <a href="<?= u('/arananlar') ?>"><?= t('Arananlar') ?></a>
+    <?php if (dil() !== 'tr'): ?><?php elseif ($f): ?>
       <?php if ($f['yonetici']): ?><a href="/yonetim">Yönetim</a><?php endif ?>
       <a href="/panel">Firmam</a>
       <form method="post" action="/cikis"><?= csrf_alan() ?><button class="baglanti">Çıkış</button></form>
@@ -34,14 +36,14 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
     <?php if (dil() === 'tr'): ?><a class="dugme" href="<?= $f ? '/panel/ilan' : '/kayit' ?>">İlan ver</a><?php endif ?>
   </nav>
 </div></header>
-<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k)) ?>" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
 <main id="icerik" class="en">
 <?php if ($b): ?><p class="bildirim" role="status"><?= e($b) ?></p><?php endif ?>
 <?= $govde ?>
 </main>
 <footer><div class="en">
-  <p><?= t('%s bir ilan sitesidir. Satış, fatura, kargo ve iade alıcı ile satıcı firma arasındadır.', $ad) ?></p>
-  <p><a href="<?= u('/nasil') ?>"><?= t('Nasıl çalışır?') ?></a> <a href="/kosullar"><?= t('Kullanım koşulları') ?></a> <a href="/kvkk"><?= t('Kişisel veriler') ?></a></p>
+  <div><b class="imza"><?= $ad ?></b><p><?= t('%s bir ilan sitesidir. Satış, fatura, kargo ve iade alıcı ile satıcı firma arasındadır.', $ad) ?></p></div>
+  <?php if ($is = trim((string) ayar('isletmeci'))): ?><div><b><?= t('Siteyi işleten') ?></b><p dir="auto"><?= nl2br(e($is)) ?></p></div><?php endif ?>
+  <p class="baglar"><a href="<?= u('/nasil') ?>"><?= t('Nasıl çalışır?') ?></a> <a href="/kosullar"><?= t('Kullanım koşulları') ?></a> <a href="/kvkk"><?= t('Kişisel veriler') ?></a></p>
 </div></footer>
 </body></html><?php
     exit;
@@ -78,13 +80,40 @@ function secim(string $ad, string $etiket, array $s, mixed $secili, string $bos 
     foreach ($s as $k => $t) $h .= '<option value="' . e($k) . '"' . ((string) $k === (string) $secili ? ' selected' : '') . '>' . e($t) . '</option>';
     return $h . '</select></label>';
 }
+/** Talep satırı. İletişim yalnız onaylı satıcıya gösterilir. */
+function talep(array $t, bool $satici): string
+{
+    $yer = $t['ulke'] !== '' ? ', ' . $t['ulke'] : '';
+    return '<li><p class="soluk">' . e(t(KATEGORILER[$t['kategori']])) . e($yer) . '</p><h3 dir="auto">' . e($t['baslik']) . '</h3><p dir="auto">' . nl2br(e($t['metin'])) . '</p>'
+        . ($t['butce'] !== '' ? '<p><b>' . t('Bütçe') . ':</b> <bdi>' . e($t['butce']) . '</bdi></p>' : '')
+        . ($satici ? '<p class="iletisim"><b>' . t('Kimden') . ':</b> ' . e(trim($t['ad'] . ' ' . $t['firma'])) . ', <bdi>' . e($t['iletisim']) . '</bdi></p>' : '') . '</li>';
+}
+/** Kategori ve güven simgeleri: 48'lik çizgi çizimler. */
+function ikon(string $k): string
+{
+    $c = [
+        'kesici-takim' => '<path d="M18 4h12v17H18zM18 21v19l3 4h6l3-4V21M18 29l12-7M18 37l12-8M21 44l9-7"/>',
+        'insert'       => '<path d="M24 5 39 24 24 43 9 24z"/><path d="M24 12 33.5 24 24 36 14.5 24z"/><circle cx="24" cy="24" r="4.5"/>',
+        'tutucu'       => '<path d="M21 3h6v5h-6zM19 8h10l4 15H15zM11 23h26v8H11zM11 27h26M17 31h14v9H17zM21 40h6v5h-6z"/>',
+        'baglama'      => '<path d="M5 34h38v7H5zM8 14h9v20H8zM25 14h9v20h-9zM34 24h8M42 18v12M17 19h8v9h-8z"/>',
+        'olcu'         => '<path d="M4 12h40v8H4zM7 20v18l5-6V20M22 20v12l-5 6V20M20 9h11v14H20zM35 12v4M39 12v4"/>',
+        'toplu'        => '<path d="M5 25h18v17H5zM25 25h18v17H25zM15 7h18v18H15zM11 25v6h6v-6M31 25v6h6v-6M21 7v6h6V7"/>',
+        'aksesuar'     => '<path d="M14 6.5h20L44 24 34 41.5H14L4 24z"/><circle cx="24" cy="24" r="9"/><circle cx="24" cy="24" r="6"/>',
+        'cnc-tezgah'   => '<path d="M4 7h40v32H4zM9 12h20v20H9zM34 12h6v9h-6zM34 25h6M34 29h6M19 12v7M16 19h6l-3 5zM7 39v4M41 39v4"/>',
+        'universal'    => '<path d="M4 10h13v18H4zM17 15h4v8h-4zM21 19h12M33 14h9v14h-9zM4 28h40v5H4zM7 33v10M13 33v10M35 33v10M41 33v10M25 23v5M22 23h6"/>',
+        'onay'         => '<path d="M24 4 40 10v13c0 10-7 17-16 21C15 40 8 33 8 23V10zM16 24l6 6 11-12"/>',
+        'incele'       => '<circle cx="21" cy="21" r="14"/><path d="m31 31 12 12M15 21l4 5 8-9"/>',
+        'yazili'       => '<path d="M10 4h20l8 8v32H10zM30 4v8h8M16 20h16M16 27h16M16 34h10"/>',
+    ][$k];
+    return '<svg class="ikon" viewBox="0 0 48 48" aria-hidden="true">' . $c . '</svg>';
+}
 function kart(array $i): string
 {
-    $resim = $i['foto'] ? '<img src="/uploads/k-' . e($i['foto']) . '" alt="" loading="lazy">' : '<span class="fotosuz">' . e(t(KATEGORILER[$i['kategori']])) . '</span>';
+    $resim = $i['foto'] ? '<img src="/uploads/k-' . e($i['foto']) . '" alt="" loading="lazy">' : '<span class="fotosuz">' . ikon($i['kategori']) . '</span>';
     $oz = array_filter([$i['marka'], $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) : '', t('%s adet', $i['adet'])]);
     return '<li class="kart"><a href="' . e(ilan_yolu($i)) . '"><div class="gorsel">' . $resim . '</div><div class="yazi">'
         . '<span class="durum d-' . e($i['durum_urun']) . '">' . e(t(DURUMLAR[$i['durum_urun']])) . '</span><h3 dir="auto">' . e(baslik($i)) . '</h3><p>' . e(implode(' · ', $oz)) . '</p>'
-        . '<p class="fiyat">' . e(fiyat_yaz($i)) . '</p><p class="soluk">' . e($i['unvan']) . ', ' . e($i['sehir']) . ($i['ev'] ? ' <b class="ev">' . t('Site sahibinin ürünü') . '</b>' : '') . '</p></div></a></li>';
+        . '<p class="fiyat">' . e(fiyat_yaz($i)) . '</p><p class="firma">' . ikon('onay') . '<span><bdi>' . e($i['unvan']) . '</bdi><br><small>' . e($i['sehir']) . ($i['ev'] ? ' · ' . t('Site sahibinin ürünü') : '') . '</small></span></p></div></a></li>';
 }
 const ILAN_SEC = "SELECT i.*, f.unvan, f.sehir, f.telefon, f.ev, f.eposta,
     (SELECT dosya FROM foto WHERE ilan_id = i.id ORDER BY id LIMIT 1) AS foto FROM ilan i JOIN firma f ON f.id = i.firma_id ";

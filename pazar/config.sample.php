@@ -7,6 +7,9 @@ return [
     'eposta_gonderen' => 'bilgi@example.com',
     'yonetici_eposta' => 'bilgi@example.com',           // yeni başvuru bildirimleri buraya gider
 
+    // Her sayfanın altında görünür: unvan, adres, telefon, e-posta, MERSİS no. Alıcı ilk buna bakar.
+    'isletmeci'       => "",
+
     // Canlıda MySQL: 'mysql:host=localhost;dbname=VERITABANI;charset=utf8mb4'
     'db_dsn'  => 'sqlite:' . __DIR__ . '/data/pazar.sqlite',
     'db_user' => '',

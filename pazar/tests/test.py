@@ -6,7 +6,7 @@ dsn, ku, si = (sys.argv[1:4] + ['', '', ''])[:3]
 dsn = dsn or f'sqlite:{tmp}/t.sqlite'
 PORT = 8791; U = f'http://127.0.0.1:{PORT}'; ANAHTAR = 'kurulum-anahtari-test-123'
 open(f'{tmp}/c.php', 'w').write(f"""<?php return ['site_adi'=>'Test Pazarı','slogan'=>'s','site_url'=>'{U}','eposta_gonderen'=>'a@example.com','yonetici_eposta'=>'yon@example.com',
-'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','eposta_log'=>'{tmp}/posta.txt'];""")
+'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','isletmeci'=>'Deneme İşletmeci Ltd.','eposta_log'=>'{tmp}/posta.txt'];""")
 srv = subprocess.Popen(['php', '-S', f'127.0.0.1:{PORT}', '-t', f'{KOK}/public', f'{KOK}/public/index.php'], env={**os.environ, 'PAZAR_CONFIG': f'{tmp}/c.php'}, stderr=open(f'{tmp}/log', 'w'))
 gecen = 0; kalan = []
 def ok(ad, k):
@@ -39,7 +39,7 @@ try:
         except Exception: time.sleep(.1)
     z = Kisi(False); z.al('/ilanlar'); ok('test modu siteyi kapatır', 'Test şifresi' in z.t and 'Son ilanlar' not in z.t)
     z.post('/test', {'sifre': 'yanlis'}, '/'); ok('yanlış test şifresi', z.kod == 422)
-    z = Kisi(); z.al('/'); ok('ana sayfa', z.kod == 200 and 'Henüz ilan yok' in z.t)
+    z = Kisi(); z.al('/'); ok('ana sayfa', z.kod == 200 and 'Henüz ilan yok' in z.t and 'Deneme İşletmeci' in z.t)
     F = lambda n, **k: {'unvan': f'Firma {n}', 'yetkili': 'Deneme Kişi', 'sehir': 'Bursa', 'vergi_no': vkn(f'12345678{n}'), 'eposta': f'f{n}@example.com', 'telefon': '0532 123 45 6' + str(n), 'sifre': 'uzun-sifre-1', 'kabul': '1', **k}
     y = Kisi(); y.post('/kurulum', F(0, anahtar='yanlis')); ok('yanlış kurulum anahtarı', y.kod == 422)
     y.post('/kurulum', F(0, anahtar=ANAHTAR)); ok('yönetici kurulumu', 'Yönetici hesabı açıldı' in y.t)
@@ -89,6 +89,19 @@ try:
     a.post('/panel/ilan/1', {**I, 'aciklama': 'Bambaşka bir ürün açıklaması'}); z.al('/ilan/1'); ok('içerik değişikliği yeniden onaya gider', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('satıcı onayı atlayamaz', z.kod == 404)
     y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'}); z.post('/ilan/1', {'islem': 'sikayet', 'metin': 'Ürün sahte olabilir'}); y.al('/yonetim'); ok('ilan bildirimi yönetime düşer', 'Ürün sahte olabilir' in y.t)
+    z.al('/ilanlar?q=vakum+tabla'); ok('sonuçsuz arama talebe yönlendirir', '/ariyorum?q=vakum%20tabla' in z.t)
+    T = {'baslik': '150 mm mengene <b>', 'kategori': 'baglama', 'butce': '8.000 TL', 'metin': 'Uygun fiyatlı, kullanılmış olabilir', 'ad': 'Arayan Kişi', 'iletisim': '0532 999 88 77'}
+    z.post('/ariyorum', {**T, 'kategori': 'x'}); ok('bozuk talep reddedilir', z.kod == 422)
+    z.post('/ariyorum', T); kod = re.search(r'/ariyorum/(\w{32})', z.t); ok('talep alınır', bool(kod))
+    z.al('/arananlar'); ok('onaysız talep gizli', '150 mm' not in z.t)
+    a.post('/yonetim', {'id': 1, 'islem': 'talep-onayla'}, '/panel/ilan'); ok('satıcı talep onaylayamaz', a.kod == 404)
+    y.post('/yonetim', {'id': 1, 'islem': 'talep-onayla'}); z.al('/arananlar'); ok('talep yayında, iletişim gizli', '8.000 TL' in z.t and '999 88 77' not in z.t and 'Arayan' not in z.t and '<b>"' not in z.t)
+    z.al('/'); ok('ana sayfada iletişim gizli', '150 mm mengene' in z.t and '999 88 77' not in z.t)
+    n = Kisi(); n.post('/kayit', F(3)); n.al('/arananlar'); ok('onaysız firma iletişimi göremez', '999 88 77' not in n.t)
+    a.al('/arananlar'); ok('onaylı satıcı iletişimi görür', '999 88 77' in a.t)
+    z.post('/ar/ariyorum', {**T, 'ulke': 'Morocco'}); ok('Arapça talep', '/ar/ariyorum/' in z.t)
+    for s in ('/en/arananlar', '/fr/ariyorum', '/ar/arananlar'): z.al(s); ok(s, z.kod == 200)
+    z.post('/ariyorum/' + kod[1], {}); a.al('/arananlar'); ok('talep sahibi kaldırabilir', '999 88 77' not in a.t); z.al('/ariyorum/' + kod[1]); ok('kaldırma bağlantısı bir kez çalışır', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'satildi'}); z.al('/ilan/1'); ok('satılan ilan kalkar', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('tekrar yayına alınır', z.kod == 200)
     c = Kisi(); c.post('/sifre', {'eposta': 'f1@example.com'}); kod = re.findall(r'/sifre/(\w+)', open(f'{tmp}/posta.txt').read())[-1]

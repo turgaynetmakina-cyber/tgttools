@@ -21,6 +21,7 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 - [ ] E-postalar spam klasörüne düşmüyor (SPF ve DKIM tanımlı)
 - [ ] Yedekten bir kez geri dönüldü
 - [ ] Aksama izleme servisi `/saglik` adresini yokluyor (yanıt: `tamam`)
+- [ ] `config.php` içindeki `isletmeci` alanı dolduruldu (unvan, adres, telefon, MERSİS)
 - [ ] `test_modu` kapatıldı
 
 ## Diller

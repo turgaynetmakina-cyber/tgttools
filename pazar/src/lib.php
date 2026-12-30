@@ -5,11 +5,12 @@ const KATEGORILER = [
     'kesici-takim' => 'Kesici takım',
     'insert'       => 'Kesici uç (insert)',
     'tutucu'       => 'Tutucu ve takım gövdesi',
-    'baglama'      => 'Mengene ve bağlama',
+    'baglama'      => 'Mengene, vakum tabla, bağlama',
     'olcu'         => 'Ölçü aletleri',
+    'toplu'        => 'Toplu takım, atölye kapanışı',
+    'aksesuar'     => 'Yedek parça ve aksesuar',
     'cnc-tezgah'   => 'CNC tezgâh',
     'universal'    => 'Üniversal tezgâh',
-    'aksesuar'     => 'Yedek parça ve aksesuar',
 ];
 const DURUMLAR = [
     'sifir'      => 'Sıfır, kapalı kutu',
@@ -19,6 +20,7 @@ const DURUMLAR = [
 ];
 const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€'];
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
+const TALEP_SURE = 60 * 86400; // "Arıyorum" talebi 60 gün yayında kalır
 const MAX_FOTO = 6;
 // Alıcı sayfaları bu dillerde de açılır: /en, /fr, /ar. Satıcı ve yönetim ekranları Türkçedir.
 const DILLER = ['tr' => 'Türkçe', 'en' => 'English', 'fr' => 'Français', 'ar' => 'العربية'];
@@ -105,6 +107,9 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
         "CREATE TABLE IF NOT EXISTS sikayet (id $id, ilan_id INT NOT NULL, metin TEXT NOT NULL, kapandi INT NOT NULL DEFAULT 0,
             kayit INT NOT NULL, FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
+        "CREATE TABLE IF NOT EXISTS talep (id $id, baslik VARCHAR(160) NOT NULL, kategori VARCHAR(30) NOT NULL, butce VARCHAR(60) NOT NULL DEFAULT '',
+            metin TEXT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',
+            iletisim VARCHAR(190) NOT NULL, kod VARCHAR(64) NOT NULL, durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', kayit INT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS deneme (id $id, anahtar VARCHAR(190) NOT NULL, zaman INT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS foto (id $id, ilan_id INT NOT NULL, dosya VARCHAR(80) NOT NULL,
             FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
