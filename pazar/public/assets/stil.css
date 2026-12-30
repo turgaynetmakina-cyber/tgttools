@@ -73,3 +73,4 @@ footer{background:var(--lacivert);color:#c4d2e0;border:0;padding:34px 0 30px}foo
 @media(max-width:800px){.acilis{grid-template-columns:minmax(0,1fr);gap:26px;padding:30px 0 34px}.cizim{max-width:380px}.guven{grid-template-columns:1fr;gap:14px}.kategoriler{grid-template-columns:1fr 1fr;gap:10px}footer .en{grid-template-columns:1fr}}
 @media(max-width:560px){header .en{position:relative}header nav{width:100%}header nav>.dugme{position:absolute;top:12px;inset-inline-end:20px}.kategoriler a{flex-direction:column;align-items:flex-start;gap:8px;padding:12px;font-size:.95rem;position:relative}.kategoriler span{position:absolute;top:12px;inset-inline-end:12px}.kategoriler .ikon{width:32px;height:32px}h1{font-size:1.85rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.yazi .temin{color:#8a5a00;font-weight:600}.fiyat small{font-size:.9rem;font-weight:600;color:var(--soluk)}

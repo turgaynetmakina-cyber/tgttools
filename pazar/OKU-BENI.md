@@ -15,6 +15,12 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 5. `/kurulum` adresinden yönetici hesabını açın. Sayfa, sunucuda eksik ayar varsa üstte yazar; önce onları düzeltin. Tablolar kendiliğinden kurulur. Sonra `config.php` içindeki kurulum anahtarını boşaltın.
 6. Kayıt, onay, ilan, fotoğraf, mesaj ve şifre yenileme e-postasını gerçek adreslerle deneyin.
 
+## Toplu ürün yükleme
+Yönetim > Toplu ürün yükle. Örnek: `public/assets/urun-sablonu.csv`. Her tedarikçiye ayrı kaynak adı verin; aynı kaynağı yeniden yüklemek fiyat ve adetleri günceller. Kaynak adı ve stok kodu eşleşme içindir. Alış fiyatını dosyaya koymayın.
+- kategori: kesici-takim, insert, tutucu, baglama, olcu, toplu, aksesuar, cnc-tezgah, universal
+- durum: sifir, acik-kutu, bilenmis, kullanilmis
+- temin_gun: 0 stokta, 1 ve üzeri siparişle
+
 ## Yedek
 cPanel'de Cron Jobs bölümüne her gece için ekleyin: `php /home/KULLANICI/pazar/araclar/yedek.php`
 Son 14 yedek `data/yedek` klasöründe kalır. Aynı sunucudaki yedek tek başına yetmez: haftada bir bu klasörü ve `public/uploads` klasörünü bilgisayarınıza indirin. Yedekte kişisel veri vardır, kimseyle paylaşmayın.

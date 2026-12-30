@@ -62,6 +62,11 @@
 'Her yeni ilan yayından önce incelenir.'=>'Every new listing is checked before it goes online.',
 'Eksiği yazılı ürün'=>'Condition in writing',
 'Satıcı kalan adedi ve ürünün durumunu belirtir.'=>'Sellers state the remaining quantity and condition.',
+'Teslim'=>'Delivery',
+'Satıcının stoğunda'=>'In seller’s stock',
+'Siparişle, yaklaşık %s iş günü'=>'To order, about %s working days',
+'/ adet'=>'/ pc',
+'Adet fiyatı, KDV hariç'=>'Price per piece, excluding VAT, shipping and import duties',
 'nasil'=>['Search by code, brand or diameter. You see only listings whose seller ships abroad.','Message the seller. Confirm quantity, condition and photos of the actual item in writing.','Agree on price, currency, delivery term (Incoterm) and who handles customs.','For used machines, check your country’s import rules before paying.'],
 'Site şu an ödeme almaz ve satışa taraf olmaz.'=>'This site does not take payments and is not a party to the sale.',
 ];

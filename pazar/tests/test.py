@@ -21,11 +21,11 @@ class Kisi:
         try: r = s.o.open(urllib.request.Request(U + yol, veri, baslik))
         except urllib.error.HTTPError as e: r = e
         s.kod = r.status if hasattr(r, 'status') else r.code; s.url = r.url; s.t = r.read().decode('utf-8', 'replace'); return s.t
-    def post(s, yol, v, form=None, foto=None, csrf=None):
+    def post(s, yol, v, form=None, foto=None, csrf=None, alan='foto[]'):
         m = re.search(r'name="csrf" value="(\w+)"', s.al(form or yol)); v = {**v, 'csrf': csrf or (m[1] if m else '')}
         if not foto: return s.al(yol, urllib.parse.urlencode(v).encode())
         b = 'SINIR'; g = b''.join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n'.encode() for k, x in v.items())
-        for ad, i in foto: g += f'--{b}\r\nContent-Disposition: form-data; name="foto[]"; filename="{ad}"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + i + b'\r\n'
+        for ad, i in foto: g += f'--{b}\r\nContent-Disposition: form-data; name="{alan}"; filename="{ad}"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + i + b'\r\n'
         return s.al(yol, g + f'--{b}--\r\n'.encode(), {'Content-Type': f'multipart/form-data; boundary={b}'})
 def vkn(ilk9):
     t = 0
@@ -111,6 +111,23 @@ try:
     c.post('/giris', {'eposta': 'f1@example.com', 'sifre': 'uzun-sifre-1'}); ok('eski şifre geçmez', c.kod == 422)
     c.post('/giris', {'eposta': 'F1@example.com', 'sifre': 'yepyeni-sifre-2'}); ok('yeni şifreyle giriş', c.url.endswith('/panel'))
     y.post('/yonetim', {'id': 2, 'islem': 'firma-engelle'}); z.al('/ilan/1'); ok('engelli firmanın ilanı kalkar', z.kod == 404); c.al('/panel'); ok('engelli firma oturumu düşer', c.url.endswith('/giris'))
+    # Toplu ürün yükleme
+    A = '/yonetim/aktar'; B = 'stok_kodu;baslik;kategori;durum;cap;adet;fiyat;para;birim;temin_gun;ihracat;aciklama;baslik_en\n'
+    S1 = 'K-1;Ø12 karbür freze stok;kesici-takim;sifir;12;25;1.250,50;USD;adet;0;evet;Kapalı kutu, stoktan teslim;Carbide end mill 12\n'; S2 = 'K-2;Hassas mengene 150 mm;baglama;sifir;;5;210;EUR;adet;10;;Siparişle tedarik edilir;\n'
+    yuk = lambda m, k='stok', **e: y.post(A, {'kaynak': k, 'islem': 'kontrol', **e}, foto=[('l.csv', m if isinstance(m, bytes) else m.encode())], alan='liste')
+    b.al(A); ok('satıcı toplu yükleme göremez', b.kod == 404)
+    yuk(B + 'K-1;kısa;yok;sifir;;0;x;GBP;adet;0;;az;\n'); ok('hatalı liste reddedilir', y.kod == 422 and 'Satır 2 (K-1)' in y.t and 'kategori geçersiz' in y.t)
+    yuk(B.replace('aciklama', 'alis_fiyati;aciklama') + S1); ok('alış fiyatı sütunu reddedilir', y.kod == 422 and 'alis_fiyati' in y.t)
+    yuk(B + S1 + S1); ok('yinelenen stok kodu reddedilir', 'iki kez' in y.t)
+    yuk(('\ufeff' + B + S1 + S2)); z.al('/ilanlar?q=stok'); ok('kontrol adımı yayınlamaz', '<b>2</b> yeni ilan' in y.t and 'K-1' in y.t and 'freze stok' not in z.t)
+    y.post(A, {'islem': 'yayinla'}); ok('liste yayınlanır', '2 yeni ilan yayında' in y.t)
+    z.al('/ilanlar?q=freze+stok'); ok('stok ürünü adet fiyatıyla görünür', '1.250,50 $ <small>/ adet' in z.t and 'Siparişle' not in z.t)
+    z.al('/ilanlar?q=hassas+mengene'); ok('tedarik ürününde süre yazar', 'Siparişle, yaklaşık 10 iş günü' in z.t); no = re.search(r'/ilan/(\d+)', z.t)[1]
+    z.al('/ilan/' + no); ok('kaynak adı sitede görünmez', z.kod == 200 and 'kaynak' not in z.t)
+    y.post(A, {'islem': 'foto'}, foto=[('K-2.jpg', jpg), ('K-2_2.jpg', jpg), ('YOK.jpg', jpg)]); z.al('/ilan/' + no); ok('fotoğraf stok koduyla eşleşir', 'YOK.jpg' in y.t and len(re.findall('<img', z.t)) == 2)
+    yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
+    y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=K-1'); ok('fiyat güncellenir', '999 $' in z.t and '>1 ilan<' in z.t)
+    yuk(B + S2, 'tedarikci-1', durdur='1'); y.post(A, {'islem': 'yayinla'}); z.al('/ilanlar?q=K-1'); ok('başka kaynağa dokunmaz', '>1 ilan<' in z.t)
     for _ in range(9): c.post('/giris', {'eposta': 'f2@example.com', 'sifre': 'x'})
     ok('şifre deneme sınırı', c.kod == 429)
     z.al('/yok'); ok('404 sayfası', z.kod == 404)

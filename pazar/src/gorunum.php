@@ -127,7 +127,7 @@ function kart(array $i): string
     $oz = array_filter([$i['marka'], $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) : '', t('%s adet', $i['adet'])]);
     return '<li class="kart"><a href="' . e(ilan_yolu($i)) . '"><div class="gorsel">' . $resim . '</div><div class="yazi">'
         . '<span class="durum d-' . e($i['durum_urun']) . '">' . e(t(DURUMLAR[$i['durum_urun']])) . '</span><h3 dir="auto">' . e(baslik($i)) . '</h3><p>' . e(implode(' · ', $oz)) . '</p>'
-        . '<p class="fiyat">' . e(fiyat_yaz($i)) . '</p><p class="firma">' . ikon('onay') . '<span><bdi>' . e($i['unvan']) . '</bdi><br><small>' . e($i['sehir']) . ($i['ev'] ? ' · ' . t('Site sahibinin ürünü') : '') . '</small></span></p></div></a></li>';
+        . ($i['temin'] ? '<p class="temin">' . t('Siparişle, yaklaşık %s iş günü', $i['temin']) . '</p>' : '') . '<p class="fiyat">' . e(fiyat_yaz($i)) . ($i['fiyat'] !== null && $i['birim'] === 'adet' ? ' <small>' . t('/ adet') . '</small>' : '') . '</p><p class="firma">' . ikon('onay') . '<span><bdi>' . e($i['unvan']) . '</bdi><br><small>' . e($i['sehir']) . ($i['ev'] ? ' · ' . t('Site sahibinin ürünü') : '') . '</small></span></p></div></a></li>';
 }
 const ILAN_SEC = "SELECT i.*, f.unvan, f.sehir, f.telefon, f.ev, f.eposta,
     (SELECT dosya FROM foto WHERE ilan_id = i.id ORDER BY id LIMIT 1) AS foto FROM ilan i JOIN firma f ON f.id = i.firma_id ";

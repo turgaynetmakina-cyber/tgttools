@@ -72,7 +72,7 @@ $yd = dil() === 'tr' ? '' : ' AND i.ihracat = 1';
 switch ($rota) {
 case '':
     $son = hepsi(ILAN_SEC . "WHERE i.durum = 'yayinda' AND f.durum = 'onayli' AND f.ev = 0$yd ORDER BY i.yayin DESC LIMIT 8");
-    $ev  = hepsi(ILAN_SEC . "WHERE i.durum = 'yayinda' AND f.durum = 'onayli' AND f.ev = 1$yd ORDER BY i.yayin DESC LIMIT 4");
+    $ev  = hepsi(ILAN_SEC . "WHERE i.durum = 'yayinda' AND f.durum = 'onayli' AND f.ev = 1$yd ORDER BY i.yayin DESC, i.id DESC LIMIT " . ($son ? 8 : 16));
     $say = array_column(hepsi("SELECT i.kategori, COUNT(*) n FROM ilan i JOIN firma f ON f.id = i.firma_id WHERE i.durum = 'yayinda' AND f.durum = 'onayli'$yd GROUP BY i.kategori"), 'n', 'kategori');
     ob_start(); ?>
 <section class="acilis"><div>
@@ -86,12 +86,12 @@ case '':
 <ul class="guven"><?php foreach (['onay' => ['Onaylı firmalar', 'Vergi numarası olmayan firma ilan veremez.'], 'incele' => ['Kontrol edilen ilanlar', 'Her yeni ilan yayından önce incelenir.'], 'yazili' => ['Eksiği yazılı ürün', 'Satıcı kalan adedi ve ürünün durumunu belirtir.']] as $k => $t): ?><li><?= ikon($k) ?><div><b><?= t($t[0]) ?></b><span><?= t($t[1]) ?></span></div></li><?php endforeach ?></ul>
 <h2><?= t('Kategoriler') ?></h2>
 <ul class="kategoriler"><?php foreach (KATEGORILER as $k => $t): ?><li><a href="<?= u('/ilanlar') ?>?kategori=<?= $k ?>"><?= ikon($k) ?><b><?= e(t($t)) ?></b><?php if (!empty($say[$k])): ?><span><?= (int) $say[$k] ?></span><?php endif ?></a></li><?php endforeach ?></ul>
-<h2><?= t('Son ilanlar') ?></h2>
+<?php if ($son || !$ev): ?><h2><?= t('Son ilanlar') ?></h2><?php endif ?>
 <?php if ($son): ?><ul class="kartlar"><?= implode('', array_map('kart', $son)) ?></ul><p><a href="<?= u('/ilanlar') ?>"><?= t('Bütün ilanlar') ?></a></p>
-<?php else: ?><div class="bos"><p><?= t('Henüz ilan yok.') ?></p><?php if (dil() === 'tr'): ?><a class="dugme" href="/kayit">Firmanızı kaydedin</a><?php endif ?></div><?php endif ?>
+<?php elseif (!$ev): ?><div class="bos"><p><?= t('Henüz ilan yok.') ?></p><?php if (dil() === 'tr'): ?><a class="dugme" href="/kayit">Firmanızı kaydedin</a><?php endif ?></div><?php endif ?>
 <?php $tl = hepsi("SELECT * FROM talep WHERE durum = 'yayinda' AND kayit > ? ORDER BY id DESC LIMIT 4", [time() - TALEP_SURE]); ?>
 <h2><?= t('Alıcıların aradıkları') ?></h2><?php if ($tl): ?><ul class="talepler"><?= implode('', array_map(fn($x) => talep($x, false), $tl)) ?></ul><?php else: ?><p class="soluk"><?= t('Henüz talep yok.') ?></p><?php endif ?><p><a class="dugme ikincil" href="<?= u('/ariyorum') ?>"><?= t('Aradığınızı yazın') ?></a> <a href="<?= u('/arananlar') ?>"><?= t('Arananlar') ?></a></p>
-<?php if ($ev): ?><h2><?= t('Site sahibinin ürünleri') ?></h2><p class="soluk"><?= t('Bu ürünleri siteyi işleten firma satar.') ?></p><ul class="kartlar"><?= implode('', array_map('kart', $ev)) ?></ul><?php endif;
+<?php if ($ev): ?><h2><?= t('Site sahibinin ürünleri') ?></h2><p class="soluk"><?= t('Bu ürünleri siteyi işleten firma satar.') ?></p><ul class="kartlar"><?= implode('', array_map('kart', $ev)) ?></ul><p><a href="<?= u('/ilanlar') ?>"><?= t('Bütün ilanlar') ?></a></p><?php endif;
     sayfa('', ob_get_clean(), t(ayar('slogan')));
 
 case 'ilanlar':
@@ -153,7 +153,7 @@ case 'ilan':
         http_response_code(422);
     }
     $fotolar = hepsi('SELECT * FROM foto WHERE ilan_id = ? ORDER BY id', [$i['id']]);
-    $satir = array_filter(['Üretim yılı' => $i['yil'], 'Ürün durumu' => t(DURUMLAR[$i['durum_urun']]), 'Marka' => $i['marka'], 'Ürün kodu' => $i['kod'], 'Çap' => $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) . ' mm' : '', 'Adet' => $i['adet'], 'Yurt dışına satış' => $i['ihracat'] ? t('Satıcı kabul ediyor') : '', 'İlan no' => $i['id']]);
+    $satir = array_filter(['Üretim yılı' => $i['yil'], 'Ürün durumu' => t(DURUMLAR[$i['durum_urun']]), 'Marka' => $i['marka'], 'Ürün kodu' => $i['kod'], 'Çap' => $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) . ' mm' : '', 'Adet' => $i['adet'], 'Teslim' => $i['temin'] ? t('Siparişle, yaklaşık %s iş günü', $i['temin']) : t('Satıcının stoğunda'), 'Yurt dışına satış' => $i['ihracat'] ? t('Satıcı kabul ediyor') : '', 'İlan no' => $i['id']]);
     if ($fotolar) paylasim('/uploads/' . $fotolar[0]['dosya']);
     ob_start(); ?>
 <p class="soluk"><a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a> / <a href="<?= u('/ilanlar') ?>?kategori=<?= e($i['kategori']) ?>"><?= e(t(KATEGORILER[$i['kategori']])) ?></a></p>
@@ -164,7 +164,7 @@ case 'ilan':
 <?php if (!$fotolar): ?><span class="fotosuz"><?= ikon($i['kategori']) ?><?= t('Fotoğraf eklenmemiş') ?></span><?php endif ?>
 </div><div>
   <h1 dir="auto"><?= e(baslik($i)) ?></h1>
-  <p class="fiyat buyuk"><?= e(fiyat_yaz($i)) ?></p><?php if ($i['fiyat'] !== null): ?><p class="soluk"><?= t('Tamamı için, KDV hariç') ?></p><?php endif ?>
+  <p class="fiyat buyuk"><?= e(fiyat_yaz($i)) ?></p><?php if ($i['fiyat'] !== null): ?><p class="soluk"><?= t($i['birim'] === 'adet' ? 'Adet fiyatı, KDV hariç' : 'Tamamı için, KDV hariç') ?></p><?php endif ?>
   <table><?php foreach ($satir as $k => $t): ?><tr><th scope="row"><?= t($k) ?></th><td dir="auto"><?= e($t) ?></td></tr><?php endforeach ?></table>
   <?php if (dil() !== 'tr'): ?><p class="soluk"><?= t('Açıklama satıcının dilindedir.') ?></p><?php if (!$i['ihracat']): ?><p class="uyari"><?= t('Bu satıcı yurt dışına satış belirtmemiş; önce sorun.') ?></p><?php endif; endif ?>
   <p class="aciklama" dir="auto"><?= nl2br(e($i['aciklama'])) ?></p>
@@ -395,6 +395,55 @@ case 'panel':
 
 case 'yonetim':
     $f = yonetici_sart();
+    if (($p[1] ?? '') === 'aktar') {
+        require dirname(__DIR__) . '/src/aktar.php';
+        $h = []; $on = null; $kaynak = mb_strtolower($g('kaynak')); $durdur = (bool) $g('durdur');
+        if ($post && $g('islem') === 'foto') {
+            $d = $_FILES['foto'] ?? []; $n = 0; $eslesmeyen = [];
+            foreach ((array) ($d['name'] ?? []) as $k => $ad) {
+                if ($d['error'][$k] === UPLOAD_ERR_NO_FILE) continue;
+                $kok = pathinfo($ad, PATHINFO_FILENAME); // KOD.jpg veya KOD_2.jpg
+                $i = bir('SELECT id FROM ilan WHERE firma_id = ? AND stok_kod = ?', [$f['id'], $kok]) ?? bir('SELECT id FROM ilan WHERE firma_id = ? AND stok_kod = ?', [$f['id'], preg_replace('/_\d$/', '', $kok)]);
+                if (!$i) { $eslesmeyen[] = $ad; continue; }
+                $x = foto_kaydet((int) $i['id'], array_map(fn($v) => [$v[$k]], array_intersect_key($d, ['name' => 1, 'tmp_name' => 1, 'error' => 1])));
+                if ($x) array_push($h, ...$x); else $n++;
+            }
+            if ($eslesmeyen) $h[] = 'Stok kodu bulunamayan fotoğraf: ' . implode(', ', $eslesmeyen);
+            if (!$h) git('/yonetim/aktar', "$n fotoğraf eklendi.");
+            if ($n) $h[] = "Diğer $n fotoğraf eklendi.";
+        } elseif ($post && $g('islem') === 'yayinla' && ($b = $_SESSION['aktar'] ?? null)) {
+            $dosya = dirname(__DIR__) . '/data/aktar-' . $b['kod'] . '.csv';
+            unset($_SESSION['aktar']);
+            if (is_file($dosya)) {
+                [$sat, $h] = aktar_oku($dosya); unlink($dosya);
+                if (!$h) { $s = aktar_uygula((int) $f['id'], $b['kaynak'], $sat, $b['durdur'], true); git('/yonetim/aktar', "$s[yeni] yeni ilan yayında, $s[guncel] ilan güncellendi, $s[durdur] ilan durduruldu."); }
+            } else $h[] = 'Dosyayı yeniden seçin.';
+        } elseif ($post) {
+            $d = $_FILES['liste'] ?? null;
+            if (!preg_match('/^[a-z0-9-]{2,40}$/', $kaynak)) $h[] = 'Kaynak adını küçük harf, rakam ve tireyle yazın. Örnek: stok veya tedarikci-1';
+            if (!$d || is_array($d['error']) || $d['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($d['tmp_name'])) $h[] = 'CSV dosyasını seçin.';
+            if (!$h) [$sat, $h] = aktar_oku($d['tmp_name']);
+            if (!$h) {
+                foreach (glob(dirname(__DIR__) . '/data/aktar-*.csv') as $x) if (filemtime($x) < time() - 86400) unlink($x);
+                $kod = bin2hex(random_bytes(12));
+                if (!move_uploaded_file($d['tmp_name'], dirname(__DIR__) . "/data/aktar-$kod.csv")) $h[] = 'data klasörüne yazılamıyor.';
+                else { $_SESSION['aktar'] = ['kod' => $kod, 'kaynak' => $kaynak, 'durdur' => $durdur]; $on = aktar_uygula((int) $f['id'], $kaynak, $sat, $durdur, false); }
+            }
+        }
+        if ($h) http_response_code(422);
+        if (count($h) > 40) $h = [...array_slice($h, 0, 40), '... ve ' . (count($h) - 40) . ' hata daha'];
+        ob_start(); ?>
+<p class="soluk"><a href="/yonetim">Yönetim</a></p><h1>Toplu ürün yükleme</h1><?= hatalar($h) ?>
+<?php if ($on): ?><section class="satici"><h2>Kontrol edin, henüz yayınlanmadı</h2><p><b><?= $on['yeni'] ?></b> yeni ilan, <b><?= $on['guncel'] ?></b> güncelleme, <b><?= $on['durdur'] ?></b> durdurulacak ilan. Fiyat ve adetleri ilk satırlarda gözle kontrol edin.</p>
+<div class="kaydir"><table class="tablo"><thead><tr><th>Stok kodu</th><th>Başlık</th><th>Adet</th><th>Fiyat</th><th>Teslim</th></tr></thead><tbody><?php foreach (array_slice($sat, 0, 20) as $x): ?><tr><td><?= e($x['stok_kod']) ?></td><td><?= e($x['baslik']) ?></td><td><?= $x['adet'] ?></td><td><?= e(fiyat_yaz($x)) ?>, <?= e(BIRIMLER[$x['birim']]) ?></td><td><?= $x['temin'] ? $x['temin'] . ' iş günü' : 'Stokta' ?></td></tr><?php endforeach ?></tbody></table></div>
+<form method="post"><?= csrf_alan() ?><p><button class="dugme" name="islem" value="yayinla">Hepsini yayınla</button></p></form></section><?php endif ?>
+<div class="dar"><form class="form" method="post" enctype="multipart/form-data"><h2>1. Ürün listesi</h2><?= csrf_alan() ?>
+<?= alan('kaynak', 'Kaynak', $_POST, 'required maxlength="40"', 'text', 'Sitede gösterilmez. Kendi stoğunuz için stok, tedarikçiler için tedarikci-1 gibi yazın.') ?>
+<label>CSV dosyası<small>Sütunlar için <a href="/assets/urun-sablonu.csv">örnek dosyayı</a> kullanın. Alış fiyatı eklemeyin.</small><input type="file" name="liste" accept=".csv,text/csv" required></label>
+<label class="onay"><input type="checkbox" name="durdur" value="1"<?= $durdur ? ' checked' : '' ?>> Bu kaynağın listede olmayan ilanlarını durdur</label><button class="dugme" name="islem" value="kontrol">Kontrol et</button></form>
+<form class="form" method="post" enctype="multipart/form-data"><h2>2. Fotoğraflar</h2><?= csrf_alan() ?><label>Fotoğraf dosyaları<small>Dosya adı stok kodu olsun: ORNEK-001.jpg, ikinci fotoğraf ORNEK-001_2.jpg. Bir seferde en fazla 20 dosya.</small><input type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required></label><button class="dugme" name="islem" value="foto">Fotoğrafları ekle</button></form></div><?php
+        sayfa('Toplu ürün yükleme', ob_get_clean());
+    }
     if ($post) {
         $id = (int) $g('id'); $is = $g('islem');
         if (in_array($is, ['firma-onayla', 'firma-engelle'], true) && ($x = bir('SELECT * FROM firma WHERE id = ? AND yonetici = 0', [$id]))) {
@@ -423,6 +472,7 @@ case 'yonetim':
     $sik = hepsi('SELECT s.*, i.baslik FROM sikayet s JOIN ilan i ON i.id = s.ilan_id WHERE s.kapandi = 0 ORDER BY s.id');
     ob_start(); ?>
 <h1>Yönetim</h1>
+<p><a class="dugme ikincil" href="/yonetim/aktar">Toplu ürün yükle</a></p>
 <dl class="sayilar"><div><dt>Yayındaki ilan</dt><dd><?= sayi("SELECT COUNT(*) FROM ilan WHERE durum = 'yayinda'") ?></dd></div><div><dt>Onaylı satıcı</dt><dd><?= sayi("SELECT COUNT(*) FROM firma WHERE durum = 'onayli' AND yonetici = 0") ?></dd></div><div><dt>Alıcı mesajı, 30 gün</dt><dd><?= sayi('SELECT COUNT(*) FROM mesaj WHERE kayit > ?', [time() - 2592000]) ?></dd></div><div><dt>Satıldı</dt><dd><?= sayi("SELECT COUNT(*) FROM ilan WHERE durum = 'satildi'") ?></dd></div></dl>
 <h2>Onay bekleyen ilanlar</h2>
 <?php if (!$bekleyen): ?><p class="soluk">Bekleyen ilan yok.</p><?php endif; foreach ($bekleyen as $i): ?><div class="inceleme"><?php if ($i['foto']): ?><img src="/uploads/k-<?= e($i['foto']) ?>" alt=""><?php endif ?><div><p><a href="<?= e(ilan_yolu($i)) ?>"><b><?= e($i['baslik']) ?></b></a></p><p class="soluk"><?= e($i['unvan']) ?>, <?= $i['adet'] ?> adet, <?= e(fiyat_yaz($i)) ?></p><p><?= e(mb_strimwidth($i['aciklama'], 0, 240, '…')) ?></p><form method="post" class="satirici"><?= csrf_alan() ?><input type="hidden" name="id" value="<?= $i['id'] ?>"><button class="dugme" name="islem" value="ilan-onayla">Yayınla</button><input name="neden" maxlength="400" aria-label="Düzeltme nedeni" placeholder="Düzeltme nedeni"><button class="dugme ikincil" name="islem" value="ilan-ret">Düzeltme iste</button></form></div></div><?php endforeach ?>
@@ -435,7 +485,7 @@ case 'nasil':
     if (dil() !== 'tr') sayfa(t('Nasıl çalışır?'), '<div class="dar"><h1>' . t('Nasıl çalışır?') . '</h1><ol><li>' . implode('</li><li>', (require dirname(__DIR__) . '/src/dil/' . dil() . '.php')['nasil']) . '</li></ol><p>' . t('Site şu an ödeme almaz ve satışa taraf olmaz.') . '</p></div>');
     sayfa('Nasıl çalışır?', '<div class="dar"><h1>Nasıl çalışır?</h1><h2>Satıcıysanız</h2><ol><li>Firmanızı vergi numarasıyla kaydedin.</li><li>Onaydan sonra ürünün fotoğrafını, adedini ve fiyatını girin.</li><li>İlk kontrol bitince ilan yayına girer.</li><li>Alıcı sizi arar veya mesaj bırakır. Fatura ve kargo size aittir.</li></ol><h2>Alıcıysanız</h2><ol><li>Kod, marka veya çapla arayın.</li><li>Satıcıyı arayın, adet ve ölçüyü yazılı teyit edin.</li><li>Faturalı alın, ödemeyi satıcıyla kararlaştırın.</li></ol><p>Site şu an ödeme almaz ve satışa taraf olmaz.</p></div>');
 case 'kosullar':
-    sayfa('Kullanım koşulları', '<div class="dar"><h1>Kullanım koşulları</h1><p class="uyari">Taslak metin. Yayından önce hukukçu kontrolünden geçmelidir.</p><ul><li>Yalnızca vergi mükellefi firmalar ilan verebilir.</li><li>İlandaki ürün satıcının mülkiyetinde ve satışa hazır olmalıdır. Hacizli, çalıntı, kaçak veya taklit ürün yayınlanamaz.</li><li>Fotoğraflar satılan ürüne ait olmalı; eksik adet ve kusur açıkça yazılmalıdır.</li><li>Satış sözleşmesi alıcı ile satıcı arasında kurulur. Fatura, teslim, ayıp ve iade satıcının sorumluluğundadır.</li><li>Yaptırım uygulanan ülke ve kişilere satış için ilan kullanılamaz.</li><li>Kurallara uymayan ilan kaldırılır, hesap kapatılabilir.</li></ul></div>');
+    sayfa('Kullanım koşulları', '<div class="dar"><h1>Kullanım koşulları</h1><p class="uyari">Taslak metin. Yayından önce hukukçu kontrolünden geçmelidir.</p><ul><li>Yalnızca vergi mükellefi firmalar ilan verebilir.</li><li>İlandaki ürün satıcının mülkiyetinde olmalı veya tedarikçisinden temin edebildiği bir ürün olmalıdır. Stokta olmayan ürünün temin süresi ilanda yazılır. Hacizli, çalıntı, kaçak veya taklit ürün yayınlanamaz.</li><li>Fotoğraflar satılan ürüne ait olmalı; eksik adet ve kusur açıkça yazılmalıdır.</li><li>Satış sözleşmesi alıcı ile satıcı arasında kurulur. Fatura, teslim, ayıp ve iade satıcının sorumluluğundadır.</li><li>Yaptırım uygulanan ülke ve kişilere satış için ilan kullanılamaz.</li><li>Kurallara uymayan ilan kaldırılır, hesap kapatılabilir.</li></ul></div>');
 case 'kvkk':
     sayfa('Kişisel veriler', '<div class="dar"><h1>Kişisel veriler</h1><p class="uyari">Taslak metin. Veri sorumlusu bilgileri eklenmeli ve hukukçu kontrolünden geçmelidir.</p><ul><li><b>Satıcı:</b> unvan, vergi numarası, yetkili adı, telefon, e-posta ve şehir. Unvan, şehir ve telefon ilanlarda gösterilir; vergi numarası gösterilmez.</li><li><b>Alıcı:</b> mesaj formuna yazdığı ad, firma, iletişim bilgisi ve mesaj. Yalnızca ilan sahibi firmaya iletilir.</li><li><b>Arıyorum talebi:</b> aranan ürün ve bütçe herkese açıktır; ad ve iletişim bilgisini yalnızca onaylı satıcılar ve yönetici görür. Talep 60 gün sonra yayından kalkar.</li><li><b>Güvenlik:</b> kötüye kullanımı önlemek için IP adresi bir gün saklanır.</li><li><b>Çerez:</b> yalnızca oturum çerezi kullanılır.</li></ul></div>');
 }

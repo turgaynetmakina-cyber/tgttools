@@ -18,6 +18,7 @@ const DURUMLAR = [
     'bilenmis'   => 'Bilenmiş',
     'kullanilmis'=> 'Kullanılmış',
 ];
+const BIRIMLER = ['toplam' => 'Tamamı için', 'adet' => 'Adet fiyatı'];
 const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€'];
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
 const TALEP_SURE = 60 * 86400; // "Arıyorum" talebi 60 gün yayında kalır
@@ -100,6 +101,7 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             durum_urun VARCHAR(20) NOT NULL, marka VARCHAR(80) NOT NULL DEFAULT '', kod VARCHAR(80) NOT NULL DEFAULT '',
             cap DECIMAL(8,3) NULL, adet INT NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL DEFAULT 'TRY',
             ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
+            birim VARCHAR(10) NOT NULL DEFAULT 'toplam', temin INT NOT NULL DEFAULT 0, kaynak VARCHAR(40) NOT NULL DEFAULT '', stok_kod VARCHAR(80) NOT NULL DEFAULT '',
             durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
             kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
         "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',

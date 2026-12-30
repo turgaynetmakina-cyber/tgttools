@@ -62,6 +62,11 @@
 'Her yeni ilan yayından önce incelenir.'=>'Chaque nouvelle annonce est vérifiée avant publication.',
 'Eksiği yazılı ürün'=>'État écrit noir sur blanc',
 'Satıcı kalan adedi ve ürünün durumunu belirtir.'=>'Le vendeur indique la quantité restante et l’état.',
+'Teslim'=>'Livraison',
+'Satıcının stoğunda'=>'En stock chez le vendeur',
+'Siparişle, yaklaşık %s iş günü'=>'Sur commande, environ %s jours ouvrés',
+'/ adet'=>'/ pièce',
+'Adet fiyatı, KDV hariç'=>'Prix à la pièce, hors TVA, transport et droits de douane',
 'nasil'=>['Cherchez par code, marque ou diamètre. Seules les annonces expédiables à l’étranger s’affichent.','Écrivez au vendeur. Faites confirmer par écrit la quantité, l’état et les photos de l’article réel.','Convenez du prix, de la devise, de l’Incoterm et de qui s’occupe de la douane.','Pour une machine d’occasion, vérifiez les règles d’importation de votre pays avant de payer.'],
 'Site şu an ödeme almaz ve satışa taraf olmaz.'=>'Ce site n’encaisse aucun paiement et n’est pas partie à la vente.',
 ];
