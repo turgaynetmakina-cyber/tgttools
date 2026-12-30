@@ -1,0 +1,238 @@
+<?php
+declare(strict_types=1);
+
+const KATEGORILER = [
+    'kesici-takim' => 'Kesici takım',
+    'insert'       => 'Kesici uç (insert)',
+    'tutucu'       => 'Tutucu ve takım gövdesi',
+    'baglama'      => 'Mengene ve bağlama',
+    'olcu'         => 'Ölçü aletleri',
+    'cnc-tezgah'   => 'CNC tezgâh',
+    'universal'    => 'Üniversal tezgâh',
+    'aksesuar'     => 'Yedek parça ve aksesuar',
+];
+const DURUMLAR = [
+    'sifir'      => 'Sıfır, kapalı kutu',
+    'acik-kutu'  => 'Sıfır, açık kutu / eksik adet',
+    'bilenmis'   => 'Bilenmiş',
+    'kullanilmis'=> 'Kullanılmış',
+];
+const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€'];
+const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
+const MAX_FOTO = 6;
+
+function ayar(string $k): mixed
+{
+    static $c = null;
+    if ($c === null) {
+        $dosya = getenv('PAZAR_CONFIG') ?: dirname(__DIR__) . '/config.php';
+        if (!is_file($dosya)) {
+            http_response_code(503);
+            exit('Kurulum eksik: config.sample.php dosyasını config.php olarak kopyalayıp doldurun.');
+        }
+        $c = require $dosya;
+    }
+    return $c[$k] ?? null;
+}
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $pdo = new PDO(ayar('db_dsn'), ayar('db_user') ?: null, ayar('db_pass') ?: null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+    $sqlite = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+    if ($sqlite) $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000');
+    try {
+        $pdo->query('SELECT 1 FROM foto LIMIT 1');
+    } catch (PDOException) {
+        tablolari_kur($pdo, $sqlite);
+    }
+    return $pdo;
+}
+
+function tablolari_kur(PDO $pdo, bool $sqlite): void
+{
+    $id  = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT NOT NULL AUTO_INCREMENT PRIMARY KEY';
+    $son = $sqlite ? '' : ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+    foreach ([
+        "CREATE TABLE IF NOT EXISTS firma (id $id, unvan VARCHAR(200) NOT NULL, vergi_no VARCHAR(11) NOT NULL UNIQUE,
+            yetkili VARCHAR(120) NOT NULL, eposta VARCHAR(190) NOT NULL UNIQUE, telefon VARCHAR(20) NOT NULL,
+            sehir VARCHAR(60) NOT NULL, sifre VARCHAR(255) NOT NULL, durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor',
+            yonetici INT NOT NULL DEFAULT 0, ev INT NOT NULL DEFAULT 0,
+            sifir_kod VARCHAR(64) NULL, sifir_son INT NULL, kayit INT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS ilan (id $id, firma_id INT NOT NULL, baslik VARCHAR(160) NOT NULL, kategori VARCHAR(30) NOT NULL,
+            durum_urun VARCHAR(20) NOT NULL, marka VARCHAR(80) NOT NULL DEFAULT '', kod VARCHAR(80) NOT NULL DEFAULT '',
+            cap DECIMAL(8,3) NULL, adet INT NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL DEFAULT 'TRY',
+            ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
+            durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
+            kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
+        "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '',
+            iletisim VARCHAR(190) NOT NULL, metin TEXT NOT NULL, okundu INT NOT NULL DEFAULT 0, kayit INT NOT NULL,
+            FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
+        "CREATE TABLE IF NOT EXISTS sikayet (id $id, ilan_id INT NOT NULL, metin TEXT NOT NULL, kapandi INT NOT NULL DEFAULT 0,
+            kayit INT NOT NULL, FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
+        "CREATE TABLE IF NOT EXISTS deneme (id $id, anahtar VARCHAR(190) NOT NULL, zaman INT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS foto (id $id, ilan_id INT NOT NULL, dosya VARCHAR(80) NOT NULL,
+            FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
+    ] as $sql) $pdo->exec($sql . $son);
+}
+
+function sorgu(string $sql, array $p = []): PDOStatement
+{
+    $s = db()->prepare($sql);
+    $s->execute($p);
+    return $s;
+}
+function bir(string $sql, array $p = []): ?array { return sorgu($sql, $p)->fetch() ?: null; }
+function hepsi(string $sql, array $p = []): array { return sorgu($sql, $p)->fetchAll(); }
+function sayi(string $sql, array $p = []): int { return (int) sorgu($sql, $p)->fetchColumn(); }
+
+function e(mixed $s): string { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+
+/** Türkçe karakterlerden bağımsız arama için sadeleştirir. */
+function sade(string $s): string
+{
+    $s = strtr($s, ['İ'=>'i','I'=>'i','ı'=>'i','Ş'=>'s','ş'=>'s','Ğ'=>'g','ğ'=>'g','Ü'=>'u','ü'=>'u','Ö'=>'o','ö'=>'o','Ç'=>'c','ç'=>'c','Â'=>'a','â'=>'a','Ø'=>' ','ø'=>' ']);
+    return trim(preg_replace('/\s+/', ' ', mb_strtolower($s, 'UTF-8')));
+}
+function kisa_ad(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', '-', sade($s)), '-'); }
+function ilan_yolu(array $i): string { return '/ilan/' . $i['id'] . '-' . kisa_ad($i['baslik']); }
+
+/** "1.250,50", "1250.5" ve "1.250" yazımlarını sayıya çevirir; geçersizse null. */
+function sayi_oku(string $s): ?float
+{
+    $s = str_replace(' ', '', trim($s));
+    if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $s)) $s = str_replace(['.', ','], ['', '.'], $s);
+    else $s = str_replace(',', '.', $s);
+    return preg_match('/^\d+(\.\d+)?$/', $s) ? (float) $s : null;
+}
+function fiyat_yaz(array $i): string
+{
+    if ($i['fiyat'] === null) return 'Fiyat sorun';
+    $f = (float) $i['fiyat'];
+    return number_format($f, fmod($f, 1.0) == 0.0 ? 0 : 2, ',', '.') . ' ' . PARALAR[$i['para']];
+}
+function cap_yaz(mixed $c): string { return rtrim(rtrim(number_format((float) $c, 3, ',', ''), '0'), ','); }
+
+function vergi_no_gecerli(string $v): bool
+{
+    if (preg_match('/^\d{10}$/', $v)) {
+        $t = 0;
+        for ($i = 0; $i < 9; $i++) {
+            $a = ((int) $v[$i] + 9 - $i) % 10;
+            if ($a === 0) continue;
+            $b = ($a * (2 ** (9 - $i))) % 9;
+            $t += $b === 0 ? 9 : $b;
+        }
+        return (10 - $t % 10) % 10 === (int) $v[9];
+    }
+    if (preg_match('/^[1-9]\d{10}$/', $v)) { // şahıs firması: TC kimlik no
+        $d = array_map('intval', str_split($v));
+        $tek = $d[0] + $d[2] + $d[4] + $d[6] + $d[8];
+        $cift = $d[1] + $d[3] + $d[5] + $d[7];
+        return (($tek * 7 - $cift) % 10 + 10) % 10 === $d[9] && array_sum(array_slice($d, 0, 10)) % 10 === $d[10];
+    }
+    return false;
+}
+/** Telefonu 905xxxxxxxxx biçimine getirir; olmuyorsa null. */
+function telefon_oku(string $t): ?string
+{
+    $r = preg_replace('/\D/', '', $t);
+    $r = preg_replace('/^(0090|90|0)(?=\d{10}$)/', '', $r);
+    return preg_match('/^[2-58]\d{9}$/', $r) ? '90' . $r : null;
+}
+
+function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(24)); }
+function csrf_alan(): string { return '<input type="hidden" name="csrf" value="' . csrf() . '">'; }
+
+/** Süre içinde sınır aşıldıysa false döner; her çağrı bir deneme sayılır. */
+function sinir(string $anahtar, int $adet, int $saniye): bool
+{
+    sorgu('DELETE FROM deneme WHERE zaman < ?', [time() - 86400]);
+    if (sayi('SELECT COUNT(*) FROM deneme WHERE anahtar = ? AND zaman > ?', [$anahtar, time() - $saniye]) >= $adet) return false;
+    sorgu('INSERT INTO deneme (anahtar, zaman) VALUES (?, ?)', [$anahtar, time()]);
+    return true;
+}
+function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? '-'; }
+
+function eposta(string $kime, string $konu, string $metin): void
+{
+    if (!$kime) return;
+    $metin .= "\n\n" . ayar('site_adi') . "\n" . ayar('site_url');
+    if ($log = ayar('eposta_log')) {
+        file_put_contents($log, "KIME: $kime\nKONU: $konu\n$metin\n-----\n", FILE_APPEND);
+        return;
+    }
+    $g = ayar('eposta_gonderen');
+    $ad = mb_encode_mimeheader(ayar('site_adi'), 'UTF-8');
+    if (!@mail($kime, mb_encode_mimeheader($konu, 'UTF-8'), $metin, "From: $ad <$g>\r\nContent-Type: text/plain; charset=UTF-8")) {
+        error_log("E-posta gönderilemedi: $konu");
+    }
+}
+
+function ben(): ?array
+{
+    static $f = false;
+    if ($f === false) $f = isset($_SESSION['firma']) ? bir("SELECT * FROM firma WHERE id = ? AND durum <> 'engelli'", [$_SESSION['firma']]) : null;
+    return $f;
+}
+function git(string $yol, string $mesaj = ''): never
+{
+    if ($mesaj) $_SESSION['bildirim'] = $mesaj;
+    header('Location: ' . $yol, true, 303);
+    exit;
+}
+function giris_sart(): array { return ben() ?? git('/giris', 'Devam etmek için giriş yapın.'); }
+function satici_sart(): array
+{
+    $f = giris_sart();
+    if ($f['durum'] !== 'onayli') git('/panel', 'Firmanız onaylandıktan sonra ilan verebilirsiniz.');
+    return $f;
+}
+function yonetici_sart(): array
+{
+    $f = giris_sart();
+    if (!$f['yonetici']) hata(404);
+    return $f;
+}
+
+/** Yüklenen fotoğrafları yeniden JPEG olarak kaydeder; konum bilgisi ve gizli içerik böylece silinir. */
+function foto_kaydet(int $ilan, array $dosyalar): array
+{
+    $hatalar = [];
+    $var = sayi('SELECT COUNT(*) FROM foto WHERE ilan_id = ?', [$ilan]);
+    foreach ((array) ($dosyalar['tmp_name'] ?? []) as $n => $tmp) {
+        $kod = $dosyalar['error'][$n];
+        if ($kod === UPLOAD_ERR_NO_FILE) continue;
+        $ad = $dosyalar['name'][$n];
+        if ($var >= MAX_FOTO) { $hatalar[] = 'En fazla ' . MAX_FOTO . ' fotoğraf eklenebilir; fazlası alınmadı.'; break; }
+        $b = $kod === UPLOAD_ERR_OK && is_uploaded_file($tmp) && filesize($tmp) <= 10_000_000 ? @getimagesize($tmp) : false;
+        $ac = $b ? [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$b[2]] ?? null : null;
+        if (!$ac || $b[0] * $b[1] > 40_000_000 || !($kaynak = @$ac($tmp))) {
+            $hatalar[] = "$ad yüklenemedi. JPG, PNG veya WebP olmalı ve 10 MB'ı geçmemeli.";
+            continue;
+        }
+        if ($b[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $aci = [3 => 180, 6 => -90, 8 => 90][@exif_read_data($tmp)['Orientation'] ?? 0] ?? 0;
+            if ($aci) $kaynak = imagerotate($kaynak, $aci, 0);
+        }
+        $g = imagesx($kaynak); $y = imagesy($kaynak);
+        $o = min(1, 1400 / max($g, $y));
+        $yg = max(1, (int) round($g * $o)); $yy = max(1, (int) round($y * $o));
+        $hedef = imagecreatetruecolor($yg, $yy);
+        imagefill($hedef, 0, 0, imagecolorallocate($hedef, 255, 255, 255));
+        imagecopyresampled($hedef, $kaynak, 0, 0, 0, 0, $yg, $yy, $g, $y);
+        $dosya = bin2hex(random_bytes(12)) . '.jpg';
+        if (!imagejpeg($hedef, dirname(__DIR__) . '/public/uploads/' . $dosya, 82)) { $hatalar[] = "$ad kaydedilemedi."; continue; }
+        // Liste sayfaları hafif kalsın diye küçük kopya
+        $ko = min(1, 480 / max($yg, $yy));
+        imagejpeg(imagescale($hedef, max(1, (int) round($yg * $ko)), max(1, (int) round($yy * $ko))), dirname(__DIR__) . '/public/uploads/k-' . $dosya, 78);
+        sorgu('INSERT INTO foto (ilan_id, dosya) VALUES (?, ?)', [$ilan, $dosya]);
+        $var++;
+    }
+    return $hatalar;
+}

@@ -1,0 +1,28 @@
+# Pazar: talaşlı imalat ilan sitesi
+
+Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı satıcıyı telefon, WhatsApp veya mesaj formuyla bulur. Site ödeme almaz.
+
+## Hosting şartları
+- PHP 8.1 veya üzeri; `pdo_mysql`, `gd` (JPEG, PNG, WebP), `mbstring`, `exif`
+- MySQL 5.7+ veya MariaDB 10.3+, SSL, günlük yedek
+- Yükleme sınırı: `upload_max_filesize` 10M, `post_max_size` 64M
+
+## Kurulum (cPanel)
+1. `pazar` klasörünü `public_html` **dışına** yükleyin. Alan adının kök dizinini `pazar/public` yapın.
+2. MySQL veritabanı ve kullanıcısı oluşturun.
+3. `config.sample.php` dosyasını `config.php` olarak kopyalayın; site adresi, veritabanı, test şifresi ve en az 16 karakterlik kurulum anahtarını girin.
+4. `public/uploads` klasörünün yazılabilir olduğunu kontrol edin.
+5. `/kurulum` adresinden yönetici hesabını açın. Tablolar kendiliğinden kurulur. Sonra `config.php` içindeki kurulum anahtarını boşaltın.
+6. Kayıt, onay, ilan, fotoğraf, mesaj ve şifre yenileme e-postasını gerçek adreslerle deneyin.
+
+## Yayına çıkmadan önce
+- [ ] Kullanım koşulları ve KVKK metinleri hukukçu kontrolünden geçti
+- [ ] ETBİS ve ilan sitesi yükümlülükleri mali müşavire soruldu
+- [ ] E-postalar spam klasörüne düşmüyor (SPF ve DKIM tanımlı)
+- [ ] Yedekten bir kez geri dönüldü
+- [ ] Aksama izleme servisi `/saglik` adresini yokluyor (yanıt: `tamam`)
+- [ ] `test_modu` kapatıldı
+
+## Test
+`python3 tests/test.py` (SQLite) veya `python3 tests/test.py "mysql:host=...;dbname=..." kullanici sifre`.
+MySQL testi **boş** bir veritabanı ister; canlı veritabanında çalıştırmayın.

@@ -1,0 +1,94 @@
+"""Uçtan uca test. Kullanım: python3 tests/test.py [PDO_DSN KULLANICI SIFRE]  (varsayılan: geçici SQLite)"""
+import http.cookiejar, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+dsn, ku, si = (sys.argv[1:4] + ['', '', ''])[:3]
+dsn = dsn or f'sqlite:{tmp}/t.sqlite'
+PORT = 8791; U = f'http://127.0.0.1:{PORT}'; ANAHTAR = 'kurulum-anahtari-test-123'
+open(f'{tmp}/c.php', 'w').write(f"""<?php return ['site_adi'=>'Test Pazarı','slogan'=>'s','site_url'=>'{U}','eposta_gonderen'=>'a@example.com','yonetici_eposta'=>'yon@example.com',
+'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','eposta_log'=>'{tmp}/posta.txt'];""")
+srv = subprocess.Popen(['php', '-S', f'127.0.0.1:{PORT}', '-t', f'{KOK}/public', f'{KOK}/public/index.php'], env={**os.environ, 'PAZAR_CONFIG': f'{tmp}/c.php'}, stderr=open(f'{tmp}/log', 'w'))
+gecen = 0; kalan = []
+def ok(ad, k):
+    global gecen
+    if k: gecen += 1
+    else: kalan.append(ad); print('KALDI:', ad)
+class Kisi:
+    def __init__(s, gir=True):
+        s.o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        if gir: s.post('/test', {'sifre': 'gir'}, '/')
+    def al(s, yol, veri=None, baslik={}):
+        try: r = s.o.open(urllib.request.Request(U + yol, veri, baslik))
+        except urllib.error.HTTPError as e: r = e
+        s.kod = r.status if hasattr(r, 'status') else r.code; s.url = r.url; s.t = r.read().decode('utf-8', 'replace'); return s.t
+    def post(s, yol, v, form=None, foto=None, csrf=None):
+        m = re.search(r'name="csrf" value="(\w+)"', s.al(form or yol)); v = {**v, 'csrf': csrf or (m[1] if m else '')}
+        if not foto: return s.al(yol, urllib.parse.urlencode(v).encode())
+        b = 'SINIR'; g = b''.join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n'.encode() for k, x in v.items())
+        for ad, i in foto: g += f'--{b}\r\nContent-Disposition: form-data; name="foto[]"; filename="{ad}"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + i + b'\r\n'
+        return s.al(yol, g + f'--{b}--\r\n'.encode(), {'Content-Type': f'multipart/form-data; boundary={b}'})
+def vkn(ilk9):
+    t = 0
+    for i, c in enumerate(ilk9):
+        a = (int(c) + 9 - i) % 10
+        if a: t += (a * 2 ** (9 - i)) % 9 or 9
+    return ilk9 + str((10 - t % 10) % 10)
+try:
+    for _ in range(50):
+        try: urllib.request.urlopen(U + '/saglik'); break
+        except Exception: time.sleep(.1)
+    z = Kisi(False); z.al('/ilanlar'); ok('test modu siteyi kapatır', 'Test şifresi' in z.t and 'Son ilanlar' not in z.t)
+    z.post('/test', {'sifre': 'yanlis'}, '/'); ok('yanlış test şifresi', z.kod == 422)
+    z = Kisi(); z.al('/'); ok('ana sayfa', z.kod == 200 and 'Henüz ilan yok' in z.t)
+    F = lambda n, **k: {'unvan': f'Firma {n}', 'yetkili': 'Deneme Kişi', 'sehir': 'Bursa', 'vergi_no': vkn(f'12345678{n}'), 'eposta': f'f{n}@example.com', 'telefon': '0532 123 45 6' + str(n), 'sifre': 'uzun-sifre-1', 'kabul': '1', **k}
+    y = Kisi(); y.post('/kurulum', F(0, anahtar='yanlis')); ok('yanlış kurulum anahtarı', y.kod == 422)
+    y.post('/kurulum', F(0, anahtar=ANAHTAR)); ok('yönetici kurulumu', 'Yönetici hesabı açıldı' in y.t)
+    z.al('/kurulum'); ok('kurulum bir kez çalışır', z.kod == 404)
+    a = Kisi(); a.post('/kayit', F(1, vergi_no='1234567891')); ok('geçersiz vergi no reddedilir', a.kod == 422)
+    a.post('/kayit', F(1, sifre='kisa')); ok('kısa şifre reddedilir', a.kod == 422)
+    a.post('/kayit', F(1)); ok('firma kaydı', 'Başvurunuz' in a.t)
+    a.al('/panel/ilan'); ok('onaysız firma ilan veremez', 'onaylandıktan sonra' in a.t)
+    a.al('/yonetim'); ok('satıcı yönetimi göremez', a.kod == 404)
+    b = Kisi(); b.post('/kayit', F(2, vergi_no=F(1)['vergi_no'])); ok('aynı vergi no reddedilir', b.kod == 422)
+    b.post('/kayit', F(2))
+    for i in (2, 3): y.post('/yonetim', {'id': i, 'islem': 'firma-onayla'})
+    ok('firma onayı', 'onaylandı' in y.t); ok('onay e-postası', 'Firmanız onaylandı' in open(f'{tmp}/posta.txt').read())
+    I = {'baslik': 'Ø10 Karbür Freze <script>x</script>', 'kategori': 'kesici-takim', 'durum_urun': 'acik-kutu', 'marka': 'TGT', 'kod': 'EM-10_4', 'cap': '10,5', 'adet': '7', 'fiyat': '1.250,50', 'para': 'USD', 'aciklama': 'Kutudan 3 adet eksik, hiç kullanılmadı.'}
+    a.post('/panel/ilan', {**I, 'adet': '0'}); ok('sıfır adet reddedilir', a.kod == 422)
+    jpg = subprocess.run(['php', '-r', '$i=imagecreatetruecolor(2000,1500);imagefill($i,0,0,0x336699);imagejpeg($i);'], capture_output=True).stdout
+    a.post('/panel/ilan', I, foto=[('a.jpg', jpg), ('kotu.php', b'<?php echo 1;')]); ok('ilan gönderimi; sahte foto alınmaz', 'onaya gönderildi' in a.t and 'kotu.php yüklenemedi' in a.t)
+    z.al('/ilan/1'); ok('onaysız ilan gizli', z.kod == 404)
+    y.post('/yonetim', {'id': 1, 'islem': 'ilan-ret', 'neden': 'Etiketi ekleyin'}); a.al('/panel'); ok('düzeltme isteği satıcıya görünür', 'Etiketi ekleyin' in a.t)
+    a.post('/panel/ilan/1', I); y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'})
+    z.al('/ilan/1'); ok('ilan yayında', z.kod == 200 and '1.250,50 $' in z.t and 'Ø10,5' in z.t); ok('başlık kaçışlanır', '<script>x' not in z.t)
+    f = re.search(r'/uploads/(\w+\.jpg)', z.t); r = urllib.request.urlopen(f'{U}/uploads/k-{f[1]}'); ok('küçük fotoğraf', r.status == 200 and len(r.read()) < 60000)
+    for s, n in [('KARBÜR freze', 1), ('karbur', 1), ('em-10_4', 1), ('10%4', 0), ('yokboyle', 0)]:
+        z.al('/ilanlar?q=' + urllib.parse.quote(s)); ok(f'arama: {s}', f'>{n} ilan<' in z.t)
+    for s, n in [('cap_min=10&cap_max=11', 1), ('cap_min=11', 0), ('kategori=insert', 0), ('durum=acik-kutu', 1), ('ihracat=1', 0), ('q[]=x&s=-5', 1)]:
+        z.al('/ilanlar?' + s); ok(f'süzgeç: {s}', f'>{n} ilan<' in z.t)
+    z.post('/ilan/1', {'islem': 'mesaj', 'ad': 'Alıcı', 'iletisim': 'bozuk', 'metin': 'Merhaba, var mı?'}); ok('bozuk iletişim reddedilir', z.kod == 422)
+    z.post('/ilan/1', {'islem': 'mesaj', 'ad': 'Alıcı', 'iletisim': '0532 000 00 00', 'metin': 'Merhaba, var mı?'}); ok('mesaj gönderimi', 'satıcıya iletildi' in z.t)
+    b.al('/panel'); ok('mesaj başka firmaya görünmez', 'var mı?' not in b.t); a.al('/panel'); ok('mesaj satıcıya görünür', 'var mı?' in a.t)
+    b.al('/panel/ilan/1'); ok('başkasının ilanı düzenlenemez', b.kod == 404)
+    b.post('/panel/ilan/1', {'islem': 'satildi'}, '/panel/ilan'); ok('başkasının ilanı satıldı yapılamaz', b.kod == 404)
+    a.post('/panel/ilan/1', {'islem': 'pasif'}, csrf='yanlis'); ok('CSRF koruması', a.kod == 403)
+    a.post('/panel/ilan/1', {**I, 'fiyat': '1000', 'adet': '5'}); z.al('/ilan/1'); ok('fiyat değişikliği yayında kalır', z.kod == 200 and '1.000 $' in z.t)
+    a.post('/panel/ilan/1', {**I, 'aciklama': 'Bambaşka bir ürün açıklaması'}); z.al('/ilan/1'); ok('içerik değişikliği yeniden onaya gider', z.kod == 404)
+    a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('satıcı onayı atlayamaz', z.kod == 404)
+    y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'}); z.post('/ilan/1', {'islem': 'sikayet', 'metin': 'Ürün sahte olabilir'}); y.al('/yonetim'); ok('ilan bildirimi yönetime düşer', 'Ürün sahte olabilir' in y.t)
+    a.post('/panel/ilan/1', {'islem': 'satildi'}); z.al('/ilan/1'); ok('satılan ilan kalkar', z.kod == 404)
+    a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('tekrar yayına alınır', z.kod == 200)
+    c = Kisi(); c.post('/sifre', {'eposta': 'f1@example.com'}); kod = re.findall(r'/sifre/(\w+)', open(f'{tmp}/posta.txt').read())[-1]
+    c.post('/sifre/' + kod, {'sifre': 'yepyeni-sifre-2'}); c.al('/sifre/' + kod); ok('şifre bağlantısı bir kez geçerli', 'süresi dolmuş' in c.t)
+    c.post('/giris', {'eposta': 'f1@example.com', 'sifre': 'uzun-sifre-1'}); ok('eski şifre geçmez', c.kod == 422)
+    c.post('/giris', {'eposta': 'F1@example.com', 'sifre': 'yepyeni-sifre-2'}); ok('yeni şifreyle giriş', c.url.endswith('/panel'))
+    y.post('/yonetim', {'id': 2, 'islem': 'firma-engelle'}); z.al('/ilan/1'); ok('engelli firmanın ilanı kalkar', z.kod == 404); c.al('/panel'); ok('engelli firma oturumu düşer', c.url.endswith('/giris'))
+    for _ in range(9): c.post('/giris', {'eposta': 'f2@example.com', 'sifre': 'x'})
+    ok('şifre deneme sınırı', c.kod == 429)
+    z.al('/yok'); ok('404 sayfası', z.kod == 404)
+    for s in ('nasil', 'kosullar', 'kvkk'): z.al('/' + s); ok(s, z.kod == 200)
+    ok('sunucu hatası yok', not re.search(r'Warning|Fatal|Exception|Deprecated', open(f'{tmp}/log').read()))
+finally:
+    srv.terminate()
+if kalan: print(open(f'{tmp}/log').read()[-1500:])
+print(f'{gecen} geçti, {len(kalan)} kaldı'); sys.exit(bool(kalan))
