@@ -19,7 +19,11 @@ const DURUMLAR = [
     'kullanilmis'=> 'Kullanılmış',
 ];
 const BIRIMLER = ['toplam' => 'Tamamı için', 'adet' => 'Adet fiyatı'];
-const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€'];
+const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€']; // yurt içi fiyat yalnız TL; döviz yalnız ihracat fiyatında
+// Malın üretildiği ülke (markanın ülkesi değil).
+const MENSELER = ['TR' => 'Türkiye', 'DE' => 'Almanya', 'US' => 'ABD', 'AT' => 'Avusturya', 'BE' => 'Belçika', 'GB' => 'Birleşik Krallık', 'BR' => 'Brezilya', 'BG' => 'Bulgaristan', 'CZ' => 'Çekya', 'CN' => 'Çin', 'DK' => 'Danimarka', 'FI' => 'Finlandiya', 'FR' => 'Fransa', 'KR' => 'Güney Kore', 'IN' => 'Hindistan', 'NL' => 'Hollanda', 'HK' => 'Hong Kong', 'ES' => 'İspanya', 'IL' => 'İsrail', 'SE' => 'İsveç', 'CH' => 'İsviçre', 'IT' => 'İtalya', 'JP' => 'Japonya', 'LI' => 'Lihtenştayn', 'LU' => 'Lüksemburg', 'HU' => 'Macaristan', 'MX' => 'Meksika', 'PL' => 'Polonya', 'PT' => 'Portekiz', 'RO' => 'Romanya', 'RU' => 'Rusya', 'RS' => 'Sırbistan', 'SK' => 'Slovakya', 'SI' => 'Slovenya', 'TW' => 'Tayvan', 'TH' => 'Tayland', 'UA' => 'Ukrayna', 'VN' => 'Vietnam'];
+const KOSUL_TARIH = '30.12.2026'; // kullanım koşulları değişince güncelleyin
+const MESAJ_SURE = 365 * 86400; // alıcı mesajı bu süreden sonra silinir; KVKK metni bununla aynı olmalı
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
 const TALEP_SURE = 60 * 86400; // "Arıyorum" talebi 60 gün yayında kalır
 const MAX_FOTO = 6;
@@ -109,7 +113,10 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
             birim VARCHAR(10) NOT NULL DEFAULT 'toplam', ihr_fiyat DECIMAL(14,2) NULL, ihr_para VARCHAR(3) NOT NULL DEFAULT 'USD', temin INT NOT NULL DEFAULT 0, kaynak VARCHAR(40) NOT NULL DEFAULT '', stok_kod VARCHAR(80) NOT NULL DEFAULT '',
             durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
+            mense VARCHAR(2) NOT NULL DEFAULT '', sahip VARCHAR(200) NOT NULL DEFAULT '', sahip_vkn VARCHAR(11) NOT NULL DEFAULT '', fiyat_tarih INT NULL, ilk_yayin INT NULL,
             kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
+        "CREATE TABLE IF NOT EXISTS gecmis (id $id, ilan_id INT NOT NULL, baslik VARCHAR(160) NOT NULL, adet INT NOT NULL, birim VARCHAR(10) NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL,
+            durum VARCHAR(20) NOT NULL, kayit INT NOT NULL, FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
         "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',
             iletisim VARCHAR(190) NOT NULL, metin TEXT NOT NULL, okundu INT NOT NULL DEFAULT 0, kayit INT NOT NULL,
             FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
@@ -247,6 +254,40 @@ function oturum_ac(int $id): void
     $_SESSION['ozet'] = hash('sha256', (string) bir('SELECT sifre FROM firma WHERE id = ?', [$id])['sifre']);
 }
 /** Kapanan veya süresi dolan talepte kişisel bilgi bırakmaz. */
+/** İlanın değişen hâlini geçmişe yazar; ilk yayın ve fiyat tarihini korur. İlanı değiştiren her işlemden sonra çağrılır. */
+function gecmis_yaz(int $id): void
+{
+    $i = bir('SELECT * FROM ilan WHERE id = ?', [$id]);
+    $son = bir('SELECT * FROM gecmis WHERE ilan_id = ? ORDER BY id DESC LIMIT 1', [$id]);
+    $iz = fn(array $x, array $k) => array_map(fn($a) => $a === 'fiyat' && $x[$a] !== null ? number_format((float) $x[$a], 2, '.', '') : (string) $x[$a], $k);
+    if (!$son || $iz($i, ['fiyat', 'birim']) !== $iz($son, ['fiyat', 'birim'])) sorgu('UPDATE ilan SET fiyat_tarih = ? WHERE id = ?', [time(), $id]);
+    if ($i['durum'] === 'yayinda' && !$i['ilk_yayin']) sorgu('UPDATE ilan SET ilk_yayin = ? WHERE id = ?', [time(), $id]);
+    $k = ['baslik', 'adet', 'birim', 'fiyat', 'para', 'durum'];
+    if (!$son || $iz($i, $k) !== $iz($son, $k)) sorgu('INSERT INTO gecmis (ilan_id, baslik, adet, birim, fiyat, para, durum, kayit) VALUES (?,?,?,?,?,?,?,?)', [$id, ...array_map(fn($a) => $i[$a], $k), time()]);
+}
+/** Saklama süresi dolan kişisel verileri siler. Gece yedeği ve yönetim sayfası çağırır. */
+function temizle(): void
+{
+    talep_kapat();
+    sorgu('DELETE FROM deneme WHERE zaman < ?', [time() - 86400]);
+    sorgu('DELETE FROM mesaj WHERE kayit < ?', [time() - MESAJ_SURE]);
+    sorgu('DELETE FROM sikayet WHERE kapandi = 1 AND kayit < ?', [time() - MESAJ_SURE]);
+}
+/** Bir ay içinde yayında kalan ilanlar: GİB ilan bildirimi (VUK 538/595) için çalışma listesi. */
+function aylik_ilanlar(string $ay): array
+{
+    $b = strtotime("$ay-01 00:00:00"); $s = strtotime('+1 month', $b); $liste = [];
+    foreach (hepsi('SELECT i.id, i.kategori, i.durum_urun, i.sahip, i.sahip_vkn, i.ilk_yayin, f.unvan, f.yetkili, f.vergi_no, f.ev FROM ilan i JOIN firma f ON f.id = i.firma_id WHERE i.ilk_yayin < ? ORDER BY i.id', [$s]) as $i) {
+        $g = hepsi('SELECT * FROM gecmis WHERE ilan_id = ? AND kayit < ? ORDER BY id', [$i['id'], $s]);
+        $son = null; $acik = false;
+        foreach ($g as $x) { // ay başındaki durum, sonra ay içindeki değişiklikler
+            if ($x['kayit'] < $b) $acik = $x['durum'] === 'yayinda'; elseif ($x['durum'] === 'yayinda') $acik = true;
+            $son = $x;
+        }
+        if ($acik) $liste[] = $i + ['baslik' => $son['baslik'], 'adet' => $son['adet'], 'birim' => $son['birim'], 'fiyat' => $son['fiyat'], 'para' => $son['para'], 'durum' => $son['durum']];
+    }
+    return $liste;
+}
 function talep_kapat(?int $id = null): void
 {
     $b = "UPDATE talep SET durum = 'kapali', ad = '', firma = '', iletisim = '', metin = '' WHERE ";

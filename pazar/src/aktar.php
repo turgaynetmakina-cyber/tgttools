@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // Site sahibinin ürün listesini (CSV) ilanlara çevirir. Eşleşme: kaynak adı + stok kodu.
 
-const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'ihracat_fiyat', 'ihracat_para', 'aciklama', 'baslik_en'];
+const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'ihracat_fiyat', 'ihracat_para', 'aciklama', 'baslik_en', 'uretim_yeri'];
 
 /** @return array{0: list<array>, 1: list<string>} satırlar ve hatalar */
 function aktar_oku(string $dosya): array
@@ -33,7 +33,12 @@ function aktar_oku(string $dosya): array
         if (mb_strlen($x['baslik']) < 8 || mb_strlen($x['baslik']) > 160) $h[] = 'baslik 8-160 karakter olmalı';
         if (!isset(KATEGORILER[$x['kategori']])) $h[] = 'kategori geçersiz';
         if (!isset(DURUMLAR[$x['durum']])) $h[] = 'durum geçersiz';
-        if (!isset(PARALAR[$para])) $h[] = 'para TRY, USD veya EUR olmalı';
+        if ($para !== 'TRY') $h[] = 'para TL olmalı; döviz fiyatını ihracat_fiyat ve ihracat_para sütunlarına yazın';
+        $mense = '';
+        if ($x['uretim_yeri'] !== '') {
+            foreach (MENSELER as $k => $u) if (sade($x['uretim_yeri']) === sade($u) || strtoupper($x['uretim_yeri']) === $k) $mense = $k;
+            if ($mense === '') $h[] = 'uretim_yeri tanınmadı; ülke adını Türkçe yazın';
+        }
         if (!isset(BIRIMLER[$birim])) $h[] = 'birim adet veya toplam olmalı';
         if (!preg_match('/^[1-9]\d{0,6}$/', $x['adet'])) $h[] = 'adet tam sayı olmalı';
         if (!preg_match('/^\d{1,3}$/', $temin)) $h[] = 'temin_gun 0-999 olmalı';
@@ -46,7 +51,7 @@ function aktar_oku(string $dosya): array
         if ($h) { $hata[] = "Satır $no ({$x['stok_kodu']}): " . implode('; ', $h); continue; }
         $satirlar[] = ['stok_kod' => $x['stok_kodu'], 'baslik' => $x['baslik'], 'baslik_en' => mb_substr($x['baslik_en'], 0, 160), 'kategori' => $x['kategori'], 'durum_urun' => $x['durum'],
             'marka' => mb_substr($x['marka'], 0, 80), 'kod' => mb_substr($x['urun_kodu'], 0, 80), 'cap' => $cap, 'adet' => (int) $x['adet'], 'fiyat' => $fiyat, 'para' => $para, 'birim' => $birim, 'ihr_fiyat' => $ihrFiyat, 'ihr_para' => $ihrPara,
-            'temin' => (int) $temin, 'ihracat' => in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) ? 1 : 0, 'aciklama' => mb_substr($x['aciklama'], 0, 5000)];
+            'temin' => (int) $temin, 'ihracat' => in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) ? 1 : 0, 'aciklama' => mb_substr($x['aciklama'], 0, 5000), 'mense' => $mense];
         if (count($satirlar) > 5000) return [[], ['Bir dosyada en fazla 5000 ürün olabilir.']];
     }
     if (!$satirlar && !$hata) $hata[] = 'Dosyada ürün yok.';
@@ -67,13 +72,13 @@ function aktar_uygula(int $firma, string $kaynak, array $satirlar, bool $durdur,
             if ($i = $var[$a] ?? null) {
                 $say['guncel']++; unset($var[$a]);
                 // Satıldı işaretlenen ürün listede yeniden varsa tekrar yayına girer.
-                if ($yaz) sorgu('UPDATE ilan SET ' . implode('=?, ', array_keys($s)) . "=?, durum='yayinda', ret_neden='', yayin=COALESCE(yayin, ?) WHERE id=?", [...array_values($s), time(), $i['id']]);
+                if ($yaz) sorgu('UPDATE ilan SET ' . implode('=?, ', array_keys($s)) . "=?, durum='yayinda', ret_neden='', yayin=COALESCE(yayin, ?) WHERE id=?", [...array_values($s), time(), $i['id']]); if ($yaz) gecmis_yaz((int) $i['id']);
             } else {
                 $say['yeni']++;
-                if ($yaz) sorgu('INSERT INTO ilan (' . implode(',', array_keys($s)) . ',firma_id,kaynak,durum,kayit,yayin) VALUES (' . str_repeat('?,', count($s)) . "?,?,'yayinda',?,?)", [...array_values($s), $firma, $kaynak, time(), time()]);
+                if ($yaz) sorgu('INSERT INTO ilan (' . implode(',', array_keys($s)) . ',firma_id,kaynak,durum,kayit,yayin) VALUES (' . str_repeat('?,', count($s)) . "?,?,'yayinda',?,?)", [...array_values($s), $firma, $kaynak, time(), time()]); if ($yaz) gecmis_yaz((int) db()->lastInsertId());
             }
         }
-        if ($durdur) foreach ($var as $r) if ($r['durum'] === 'yayinda') { $say['durdur']++; if ($yaz) sorgu("UPDATE ilan SET durum='pasif' WHERE id=?", [$r['id']]); }
+        if ($durdur) foreach ($var as $r) if ($r['durum'] === 'yayinda') { $say['durdur']++; if ($yaz) { sorgu("UPDATE ilan SET durum='pasif' WHERE id=?", [$r['id']]); gecmis_yaz((int) $r['id']); } }
         if ($yaz) db()->commit();
     } catch (Throwable $t) { if ($yaz) db()->rollBack(); throw $t; }
     return $say;

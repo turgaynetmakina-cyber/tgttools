@@ -50,7 +50,7 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <?= $govde ?>
 </main>
 <footer><div class="en">
-  <div><b class="imza"><?= $ad ?></b><p><?= t('%s bir ilan sitesidir. Satış, fatura, kargo ve iade alıcı ile satıcı firma arasındadır.', $ad) ?></p></div>
+  <div><b class="imza"><?= $ad ?></b><p><?= t('%s, firmaların ilan yayımladığı bir sitedir. Diğer firmaların ilanlarında satış alıcı ile o firma arasındadır. "Site sahibinin ürünü" yazan ilanlarda satıcı siteyi işletendir.', $ad) ?></p></div>
   <?php if ($is = trim((string) ayar('isletmeci'))): ?><div><b><?= t('Siteyi işleten') ?></b><p dir="auto"><?= nl2br(e($is)) ?></p></div><?php endif ?>
   <p class="baglar"><a href="<?= u('/nasil') ?>"><?= t('Nasıl çalışır?') ?></a> <a href="/kosullar"><?= t('Kullanım koşulları') ?></a> <a href="/kvkk"><?= t('Kişisel veriler') ?></a></p>
 </div></footer>

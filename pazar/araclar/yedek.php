@@ -5,6 +5,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require dirname(__DIR__) . '/src/lib.php';
 if (db()->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') { fwrite(STDERR, "Bu araç MySQL içindir.\n"); exit(1); }
+temizle(); // saklama süresi dolan kişisel veriler
 umask(0077);
 $k = getenv('PAZAR_YEDEK') ?: dirname(__DIR__) . '/data/yedek';
 if (!is_dir($k) && !mkdir($k, 0700, true)) { fwrite(STDERR, "Yedek klasörü açılamadı.\n"); exit(1); }
@@ -15,7 +16,7 @@ db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
 db()->beginTransaction(); // bütün tablolar aynı ana ait olsun
 $yaz("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
 $satir = 0;
-foreach (['firma', 'ilan', 'foto', 'mesaj', 'sikayet', 'talep'] as $t) {
+foreach (['firma', 'ilan', 'gecmis', 'foto', 'mesaj', 'sikayet', 'talep'] as $t) {
     $yaz(db()->query("SHOW CREATE TABLE $t")->fetch(PDO::FETCH_NUM)[1] . ";\n");
     foreach (db()->query("SELECT * FROM $t") as $r) {
         $yaz("INSERT INTO $t (`" . implode('`,`', array_keys($r)) . '`) VALUES (' . implode(',', array_map(fn($v) => $v === null ? 'NULL' : db()->quote((string) $v), $r)) . ");\n");

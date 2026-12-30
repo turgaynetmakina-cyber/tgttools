@@ -19,11 +19,15 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 Yönetim > Toplu ürün yükle. Örnek: `public/assets/urun-sablonu.csv`. Her tedarikçiye ayrı kaynak adı verin; aynı kaynağı yeniden yüklemek fiyat ve adetleri günceller. Kaynak adı ve stok kodu eşleşme içindir. Alış fiyatını dosyaya koymayın.
 - kategori: kesici-takim, insert, tutucu, baglama, olcu, toplu, aksesuar, cnc-tezgah, universal
 - durum: sifir, acik-kutu, bilenmis, kullanilmis
-- fiyat: yurt içi, **KDV dahil**. ihracat_fiyat: KDV'siz, yalnız yabancı dildeki sayfalarda görünür; boşsa "Fiyat sorun" yazar
+- uretim_yeri: ürünün yapıldığı ülke, Türkçe (Türkiye, Çin, Tayvan...). Boş bırakılabilir ama ön izlemede uyarı çıkar
+- fiyat: yurt içi, **TL ve KDV dahil**; döviz kabul edilmez. ihracat_fiyat: KDV'siz, yalnız yabancı dildeki sayfalarda görünür; boşsa "Fiyat sorun" yazar
 - temin_gun: 0 stokta, 1 ve üzeri siparişle
 
 ## Ülkeye göre açılış
 Yurt dışından `/` adresine gelen ziyaretçiye `/fr` (Fas, Cezayir, Tunus, Fransa...), `/ar` (Körfez, Mısır...) veya `/en` açılır. Türkiye, bilinmeyen adresler ve arama motoru botları Türkçe sayfayı görür. Menüden yapılan seçim hatırlanır. Sorgu `src/ulke.dat` ile sunucuda yapılır; dosyayı yılda bir kez `araclar/ulke-derle.php` ile yenileyin. Araya Cloudflare gibi bir vekil sunucu konursa ziyaretçi IP'si için ayar gerekir.
+
+## GİB ilan listesi
+Yönetim > GİB ilan listesi, seçilen ayda yayında kalan ilanları satıcı ve vergi bilgisiyle CSV olarak indirir (VUK 538/595). BTRANS'ın kesin sütunları görülmedi; dosya mali müşavir için çalışma listesidir, doğrudan yüklenecek biçim değildir. İlan ve satıcı kayıtlarını veritabanından silmeyin.
 
 ## Yedek
 cPanel'de Cron Jobs bölümüne her gece için ekleyin: `php /home/KULLANICI/pazar/araclar/yedek.php`
@@ -32,6 +36,8 @@ Geri yükleme: boş bir veritabanı açın, phpMyAdmin'de İçe Aktar ile son `.
 
 ## Yayına çıkmadan önce
 - [ ] Kullanım koşulları ve KVKK metinleri hukukçu kontrolünden geçti
+- [ ] BTRANS başvurusu tamamlandı (ilk ilandan önce)
+- [ ] Ürünlerde üretim yeri dolu; Türkiye üretimi için yerli üretim logosu kararı verildi
 - [ ] ETBİS ve ilan sitesi yükümlülükleri mali müşavire soruldu
 - [ ] E-postalar spam klasörüne düşmüyor (SPF ve DKIM tanımlı)
 - [ ] Yedekten bir kez geri dönüldü
