@@ -15,6 +15,11 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 5. `/kurulum` adresinden yönetici hesabını açın. Tablolar kendiliğinden kurulur. Sonra `config.php` içindeki kurulum anahtarını boşaltın.
 6. Kayıt, onay, ilan, fotoğraf, mesaj ve şifre yenileme e-postasını gerçek adreslerle deneyin.
 
+## Yedek
+cPanel'de Cron Jobs bölümüne her gece için ekleyin: `php /home/KULLANICI/pazar/araclar/yedek.php`
+Son 14 yedek `data/yedek` klasöründe kalır. Aynı sunucudaki yedek tek başına yetmez: haftada bir bu klasörü ve `public/uploads` klasörünü bilgisayarınıza indirin. Yedekte kişisel veri vardır, kimseyle paylaşmayın.
+Geri yükleme: boş bir veritabanı açın, phpMyAdmin'de İçe Aktar ile son `.sql.gz` dosyasını yükleyin, fotoğrafları `public/uploads` klasörüne koyun.
+
 ## Yayına çıkmadan önce
 - [ ] Kullanım koşulları ve KVKK metinleri hukukçu kontrolünden geçti
 - [ ] ETBİS ve ilan sitesi yükümlülükleri mali müşavire soruldu
