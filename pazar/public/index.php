@@ -5,6 +5,7 @@ if (PHP_SAPI === 'cli-server' && $yol !== '/' && is_file(__DIR__ . $yol)) return
 
 require dirname(__DIR__) . '/src/lib.php';
 require dirname(__DIR__) . '/src/gorunum.php';
+require dirname(__DIR__) . '/src/ulke.php';
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Istanbul');
 set_exception_handler(function (Throwable $t) {
@@ -57,6 +58,15 @@ if (ayar('test_modu') && empty($_SESSION['test'])) {
     http_response_code($h ? 422 : 200);
     exit('<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Test girişi</title><link rel="stylesheet" href="/assets/stil.css"><main class="en dar"><h1>' . e(ayar('site_adi')) . '</h1><p>Site hazırlanıyor. Test şifresiyle girebilirsiniz.</p>' . hatalar($h) . '<form class="form" method="post" action="/test">' . csrf_alan() . alan('sifre', 'Test şifresi', [], 'required', 'password') . '<button class="dugme">Giriş</button></form></main></html>');
 }
+
+// Dil menüsünden seçim: hatırla ve adresi temizle.
+if (!$post && isset(DILLER[$q('dil')])) {
+    setcookie('dil', $q('dil'), ['expires' => time() + 180 * 86400, 'path' => '/', 'samesite' => 'Lax', 'secure' => $https, 'httponly' => true]);
+    header('Location: ' . '/' . ltrim($yol, '/\\'), true, 302);
+    exit;
+}
+// Yurt dışından ana adrese gelen, ihracat vitrininde başlar. Oturum açmış satıcı yönlendirilmez.
+if (!$post && $yol === '/' && !ben() && ($d = ulke_oneri()) !== '') { header('Location: ' . u('/', $d), true, 302); exit; }
 
 $p = explode('/', trim($yol, '/'));
 if (isset(DILLER[$p[0]]) && $p[0] !== 'tr') {
@@ -489,6 +499,6 @@ case 'nasil':
 case 'kosullar':
     sayfa('Kullanım koşulları', '<div class="dar"><h1>Kullanım koşulları</h1><p class="uyari">Taslak metin. Yayından önce hukukçu kontrolünden geçmelidir.</p><ul><li>Yalnızca vergi mükellefi firmalar ilan verebilir.</li><li>İlandaki ürün satıcının mülkiyetinde olmalı veya tedarikçisinden temin edebildiği bir ürün olmalıdır. Stokta olmayan ürünün temin süresi ilanda yazılır. Hacizli, çalıntı, kaçak veya taklit ürün yayınlanamaz.</li><li>Fotoğraflar satılan ürüne ait olmalı; eksik adet ve kusur açıkça yazılmalıdır.</li><li>Satış sözleşmesi alıcı ile satıcı arasında kurulur. Fatura, teslim, ayıp ve iade satıcının sorumluluğundadır.</li><li>Yaptırım uygulanan ülke ve kişilere satış için ilan kullanılamaz.</li><li>Kurallara uymayan ilan kaldırılır, hesap kapatılabilir.</li></ul></div>');
 case 'kvkk':
-    sayfa('Kişisel veriler', '<div class="dar"><h1>Kişisel veriler</h1><p class="uyari">Taslak metin. Veri sorumlusu bilgileri eklenmeli ve hukukçu kontrolünden geçmelidir.</p><ul><li><b>Satıcı:</b> unvan, vergi numarası, yetkili adı, telefon, e-posta ve şehir. Unvan, şehir ve telefon ilanlarda gösterilir; vergi numarası gösterilmez.</li><li><b>Alıcı:</b> mesaj formuna yazdığı ad, firma, iletişim bilgisi ve mesaj. Yalnızca ilan sahibi firmaya iletilir.</li><li><b>Arıyorum talebi:</b> aranan ürün ve bütçe herkese açıktır; ad ve iletişim bilgisini yalnızca onaylı satıcılar ve yönetici görür. Talep 60 gün sonra yayından kalkar.</li><li><b>Güvenlik:</b> kötüye kullanımı önlemek için IP adresi bir gün saklanır.</li><li><b>Çerez:</b> yalnızca oturum çerezi kullanılır.</li></ul></div>');
+    sayfa('Kişisel veriler', '<div class="dar"><h1>Kişisel veriler</h1><p class="uyari">Taslak metin. Veri sorumlusu bilgileri eklenmeli ve hukukçu kontrolünden geçmelidir.</p><ul><li><b>Satıcı:</b> unvan, vergi numarası, yetkili adı, telefon, e-posta ve şehir. Unvan, şehir ve telefon ilanlarda gösterilir; vergi numarası gösterilmez.</li><li><b>Alıcı:</b> mesaj formuna yazdığı ad, firma, iletişim bilgisi ve mesaj. Yalnızca ilan sahibi firmaya iletilir.</li><li><b>Arıyorum talebi:</b> aranan ürün ve bütçe herkese açıktır; ad ve iletişim bilgisini yalnızca onaylı satıcılar ve yönetici görür. Talep 60 gün sonra yayından kalkar.</li><li><b>Dil seçimi:</b> bağlandığınız ülke IP adresinden sunucumuzda tahmin edilir ve yurt dışı ziyaretçiye uygun dil açılır; ülke bilgisi kaydedilmez, dışarı gönderilmez. Dili elle seçerseniz tercih çerezde 180 gün saklanır. Ülke verisi: Number Resource Organization (nro.net), CC BY 4.0.</li><li><b>Güvenlik:</b> kötüye kullanımı önlemek için IP adresi bir gün saklanır.</li><li><b>Çerez:</b> yalnızca oturum çerezi kullanılır.</li></ul></div>');
 }
 hata(404);

@@ -75,3 +75,4 @@ footer{background:var(--lacivert);color:#c4d2e0;border:0;padding:34px 0 30px}foo
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .yazi .temin{color:#8a5a00;font-weight:600}.fiyat small{font-size:.9rem;font-weight:600;color:var(--soluk)}
 .vitrin{margin-inline-end:auto;padding:5px 0;font-weight:600;color:var(--yesil)}@media(max-width:560px){.diller .en{flex-wrap:wrap;gap:0 16px}.vitrin{flex-basis:100%;padding-bottom:0}}
+.serit{margin:0;padding:10px 16px;text-align:center;background:#fff3cd;font-weight:600}.serit a{color:#0f2a47}

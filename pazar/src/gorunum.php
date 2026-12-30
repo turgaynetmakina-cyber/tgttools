@@ -29,7 +29,8 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <body>
 <a class="atla" href="#icerik"><?= t('İçeriğe geç') ?></a>
 <?php if (ayar('test_modu')): ?><p class="test"><?= t('Test sürümü: ilanlar gerçek satış için değildir.') ?></p><?php endif ?>
-<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><span class="vitrin"><?= t('Yurt içi satış: fiyatlar KDV dahil') ?></span><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k)) ?>" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
+<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><span class="vitrin"><?= t('Yurt içi satış: fiyatlar KDV dahil') ?></span><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k)) ?>?dil=<?= $k ?>" rel="nofollow" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
+<?php if (dil() === 'tr' && cevrilir() && !$f && ($o = ulke_oneri()) !== ''): ?><p class="serit" lang="<?= $o ?>" dir="<?= $o === 'ar' ? 'rtl' : 'ltr' ?>"><a href="<?= e(u(cevrilir(), $o)) ?>?dil=<?= $o ?>" rel="nofollow"><?= ['en' => 'Buying from outside Türkiye? See export prices in English', 'fr' => 'Vous achetez hors de Turquie ? Voir les prix export en français', 'ar' => 'تشتري من خارج تركيا؟ اعرض أسعار التصدير بالعربية'][$o] ?></a></p><?php endif ?>
 <header><div class="en">
   <a class="marka" href="<?= u('/') ?>"><?= ikon('insert') ?><?= $ad ?></a>
   <nav aria-label="<?= t('Ana menü') ?>">

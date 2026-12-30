@@ -15,7 +15,7 @@ def ok(ad, k):
     else: kalan.append(ad); print('KALDI:', ad)
 class Kisi:
     def __init__(s, gir=True):
-        s.o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        s.jar = http.cookiejar.CookieJar(); s.o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(s.jar))
         if gir: s.post('/test', {'sifre': 'gir'}, '/')
     def al(s, yol, veri=None, baslik={}):
         try: r = s.o.open(urllib.request.Request(U + yol, veri, baslik))
@@ -130,6 +130,14 @@ try:
     yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
     y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=K-1'); ok('fiyat güncellenir', '999 $' in z.t and '>1 ilan<' in z.t)
     yuk(B + S2, 'tedarikci-1', durdur='1'); y.post(A, {'islem': 'yayinla'}); z.al('/ilanlar?q=K-1'); ok('başka kaynağa dokunmaz', '>1 ilan<' in z.t)
+    # Ülkeye göre açılış
+    def yer(ip, yol='/', ua='Mozilla/5.0', k=None): k = k or z; k.al(yol, baslik={'X-Deneme-Ip': ip, 'User-Agent': ua}); return k.url[len(U):]
+    for ad, ip, h in [('Türkiye', '88.255.1.1', '/'), ('Fas', '105.128.0.1', '/fr'), ('Suudi Arabistan', '212.118.128.1', '/ar'), ('ABD', '8.8.8.8', '/en'), ('bilinmeyen', '192.168.1.1', '/')]: ok(f'açılış: {ad}', yer(ip) == h)
+    ok('arama botu yönlendirilmez', yer('8.8.8.8', ua='Mozilla/5.0 (compatible; Googlebot/2.1)') == '/')
+    k = z; ok('dil seçimi adresi temizler', yer('8.8.8.8', '/?dil=tr', k=k) == '/'); ok('elle seçilen dil hatırlanır', yer('8.8.8.8', k=k) == '/')
+    z.jar.clear('127.0.0.1', '/', 'dil'); ok('Türkçe iç sayfa yönlendirilmez, öneri çıkar', yer('105.128.0.1', '/ilanlar', k=k) == '/ilanlar' and 'Voir les prix export' in k.t); yer('88.255.1.1', '/ilanlar', k=k); ok('Türkiye öneri görmez', 'class="serit"' not in k.t)
+    ok('oturum açmış kullanıcı yönlendirilmez', yer('8.8.8.8', k=y) == '/')
+    k.al('//example.com/?dil=tr'); ok('seçim dış siteye yönlendirmez', k.url.startswith(U))
     for _ in range(9): c.post('/giris', {'eposta': 'f2@example.com', 'sifre': 'x'})
     ok('şifre deneme sınırı', c.kod == 429)
     z.al('/yok'); ok('404 sayfası', z.kod == 404)

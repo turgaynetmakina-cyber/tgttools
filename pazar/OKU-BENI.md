@@ -22,6 +22,9 @@ Yönetim > Toplu ürün yükle. Örnek: `public/assets/urun-sablonu.csv`. Her te
 - fiyat: yurt içi, **KDV dahil**. ihracat_fiyat: KDV'siz, yalnız yabancı dildeki sayfalarda görünür; boşsa "Fiyat sorun" yazar
 - temin_gun: 0 stokta, 1 ve üzeri siparişle
 
+## Ülkeye göre açılış
+Yurt dışından `/` adresine gelen ziyaretçiye `/fr` (Fas, Cezayir, Tunus, Fransa...), `/ar` (Körfez, Mısır...) veya `/en` açılır. Türkiye, bilinmeyen adresler ve arama motoru botları Türkçe sayfayı görür. Menüden yapılan seçim hatırlanır. Sorgu `src/ulke.dat` ile sunucuda yapılır; dosyayı yılda bir kez `araclar/ulke-derle.php` ile yenileyin. Araya Cloudflare gibi bir vekil sunucu konursa ziyaretçi IP'si için ayar gerekir.
+
 ## Yedek
 cPanel'de Cron Jobs bölümüne her gece için ekleyin: `php /home/KULLANICI/pazar/araclar/yedek.php`
 Son 14 yedek `data/yedek` klasöründe kalır. Aynı sunucudaki yedek tek başına yetmez: haftada bir bu klasörü ve `public/uploads` klasörünü bilgisayarınıza indirin. Yedekte kişisel veri vardır, kimseyle paylaşmayın.
