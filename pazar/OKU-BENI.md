@@ -23,6 +23,9 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 - [ ] Aksama izleme servisi `/saglik` adresini yokluyor (yanıt: `tamam`)
 - [ ] `test_modu` kapatıldı
 
+## Diller
+Alıcı sayfaları `/en`, `/fr` ve `/ar` adreslerinde de açılır; yabancı dilde yalnız "Yurt dışına da satarım" işaretli ilanlar listelenir. Metinler `src/dil/` klasöründedir. Yayından önce Fransızca ve Arapçayı o dili bilen birine okutun.
+
 ## Test
 `python3 tests/test.py` (SQLite) veya `python3 tests/test.py "mysql:host=...;dbname=..." kullanici sifre`.
 MySQL testi **boş** bir veritabanı ister; canlı veritabanında çalıştırmayın.

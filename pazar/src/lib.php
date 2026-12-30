@@ -20,6 +20,36 @@ const DURUMLAR = [
 const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€'];
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
 const MAX_FOTO = 6;
+// Alıcı sayfaları bu dillerde de açılır: /en, /fr, /ar. Satıcı ve yönetim ekranları Türkçedir.
+const DILLER = ['tr' => 'Türkçe', 'en' => 'English', 'fr' => 'Français', 'ar' => 'العربية'];
+
+function dil(?string $yeni = null): string
+{
+    static $d = 'tr';
+    return $yeni ? $d = $yeni : $d;
+}
+/** Metni seçili dile çevirir; karşılığı yoksa Türkçesi kalır. */
+function t(string $s, mixed ...$a): string
+{
+    static $m = [];
+    $d = dil();
+    $m[$d] ??= $d === 'tr' ? [] : require __DIR__ . "/dil/$d.php";
+    $s = $m[$d][$s] ?? $s;
+    return $a ? vsprintf($s, $a) : $s;
+}
+function u(string $yol, ?string $d = null): string
+{
+    $d ??= dil();
+    return $d === 'tr' ? $yol : "/$d" . ($yol === '/' ? '' : $yol);
+}
+function baslik(array $i): string { return dil() !== 'tr' && $i['baslik_en'] !== '' ? $i['baslik_en'] : $i['baslik']; }
+/** Yabancı alıcı kendi dilindeki kategori adıyla da arayabilsin. */
+function kategori_dilleri(string $k): string
+{
+    $s = '';
+    foreach (['en', 'fr', 'ar'] as $d) $s .= ' ' . (require __DIR__ . "/dil/$d.php")[KATEGORILER[$k]];
+    return $s;
+}
 
 function ayar(string $k): mixed
 {
@@ -64,13 +94,13 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             sehir VARCHAR(60) NOT NULL, sifre VARCHAR(255) NOT NULL, durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor',
             yonetici INT NOT NULL DEFAULT 0, ev INT NOT NULL DEFAULT 0,
             sifir_kod VARCHAR(64) NULL, sifir_son INT NULL, kayit INT NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS ilan (id $id, firma_id INT NOT NULL, baslik VARCHAR(160) NOT NULL, kategori VARCHAR(30) NOT NULL,
+        "CREATE TABLE IF NOT EXISTS ilan (id $id, firma_id INT NOT NULL, baslik VARCHAR(160) NOT NULL, baslik_en VARCHAR(160) NOT NULL DEFAULT '', yil VARCHAR(4) NOT NULL DEFAULT '', kategori VARCHAR(30) NOT NULL,
             durum_urun VARCHAR(20) NOT NULL, marka VARCHAR(80) NOT NULL DEFAULT '', kod VARCHAR(80) NOT NULL DEFAULT '',
             cap DECIMAL(8,3) NULL, adet INT NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL DEFAULT 'TRY',
             ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
             durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
             kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
-        "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '',
+        "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',
             iletisim VARCHAR(190) NOT NULL, metin TEXT NOT NULL, okundu INT NOT NULL DEFAULT 0, kayit INT NOT NULL,
             FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
         "CREATE TABLE IF NOT EXISTS sikayet (id $id, ilan_id INT NOT NULL, metin TEXT NOT NULL, kapandi INT NOT NULL DEFAULT 0,
@@ -100,7 +130,7 @@ function sade(string $s): string
     return trim(preg_replace('/\s+/', ' ', mb_strtolower($s, 'UTF-8')));
 }
 function kisa_ad(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', '-', sade($s)), '-'); }
-function ilan_yolu(array $i): string { return '/ilan/' . $i['id'] . '-' . kisa_ad($i['baslik']); }
+function ilan_yolu(array $i): string { return u('/ilan/' . $i['id'] . '-' . kisa_ad(baslik($i))); }
 
 /** "1.250,50", "1250.5" ve "1.250" yazımlarını sayıya çevirir; geçersizse null. */
 function sayi_oku(string $s): ?float
@@ -112,11 +142,12 @@ function sayi_oku(string $s): ?float
 }
 function fiyat_yaz(array $i): string
 {
-    if ($i['fiyat'] === null) return 'Fiyat sorun';
+    if ($i['fiyat'] === null) return t('Fiyat sorun');
     $f = (float) $i['fiyat'];
-    return number_format($f, fmod($f, 1.0) == 0.0 ? 0 : 2, ',', '.') . ' ' . PARALAR[$i['para']];
+    [$o, $b] = ['tr' => [',', '.'], 'fr' => [',', "\u{202F}"]][dil()] ?? ['.', ','];
+    return number_format($f, fmod($f, 1.0) == 0.0 ? 0 : 2, $o, $b) . ' ' . PARALAR[$i['para']];
 }
-function cap_yaz(mixed $c): string { return rtrim(rtrim(number_format((float) $c, 3, ',', ''), '0'), ','); }
+function cap_yaz(mixed $c): string { return rtrim(rtrim(number_format((float) $c, 3, $o = in_array(dil(), ['tr', 'fr'], true) ? ',' : '.', ''), '0'), $o); }
 
 function vergi_no_gecerli(string $v): bool
 {
