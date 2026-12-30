@@ -14,6 +14,18 @@ set_exception_handler(function (Throwable $t) {
     echo '<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><title>Bir sorun oluştu</title><p>Bir sorun oluştu. Biraz sonra yeniden deneyin.</p></html>';
 });
 
+if ($yol === '/robots.txt') {
+    header('Content-Type: text/plain; charset=utf-8');
+    exit(ayar('test_modu') ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nDisallow: /panel\nDisallow: /yonetim\nDisallow: /giris\nDisallow: /sifre\nSitemap: " . ayar('site_url') . "/sitemap.xml\n");
+}
+if ($yol === '/sitemap.xml' && !ayar('test_modu')) {
+    header('Content-Type: application/xml; charset=utf-8');
+    echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+    foreach (array_keys(DILLER) as $d) foreach (['/', '/ilanlar', '/arananlar', '/nasil'] as $y) echo '<url><loc>' . e(ayar('site_url') . u($y, $d)) . '</loc></url>';
+    foreach (hepsi("SELECT i.id, i.baslik, i.baslik_en, i.ihracat FROM ilan i JOIN firma f ON f.id = i.firma_id WHERE i.durum = 'yayinda' AND f.durum = 'onayli' ORDER BY i.id DESC LIMIT 10000") as $i)
+        foreach ($i['ihracat'] ? array_keys(DILLER) : ['tr'] as $d) { dil($d); echo '<url><loc>' . e(ayar('site_url') . ilan_yolu($i)) . '</loc></url>'; }
+    exit('</urlset>');
+}
 if ($yol === '/saglik') { // aksama izleme servisi bu adresi yoklar
     header('Content-Type: text/plain');
     db()->query('SELECT COUNT(*) FROM ilan');
@@ -142,6 +154,7 @@ case 'ilan':
     }
     $fotolar = hepsi('SELECT * FROM foto WHERE ilan_id = ? ORDER BY id', [$i['id']]);
     $satir = array_filter(['Üretim yılı' => $i['yil'], 'Ürün durumu' => t(DURUMLAR[$i['durum_urun']]), 'Marka' => $i['marka'], 'Ürün kodu' => $i['kod'], 'Çap' => $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) . ' mm' : '', 'Adet' => $i['adet'], 'Yurt dışına satış' => $i['ihracat'] ? t('Satıcı kabul ediyor') : '', 'İlan no' => $i['id']]);
+    if ($fotolar) paylasim('/uploads/' . $fotolar[0]['dosya']);
     ob_start(); ?>
 <p class="soluk"><a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a> / <a href="<?= u('/ilanlar') ?>?kategori=<?= e($i['kategori']) ?>"><?= e(t(KATEGORILER[$i['kategori']])) ?></a></p>
 <?php if (!$yayinda): ?><p class="bildirim">Bu ilan şu an herkese açık değil: <?= e(ILAN_DURUM[$i['durum']]) ?>.</p><?php endif ?>
@@ -215,6 +228,13 @@ case 'kurulum':
     if ($kurulum && (strlen((string) ayar('kurulum_anahtari')) < 16 || sayi('SELECT COUNT(*) FROM firma WHERE yonetici = 1'))) hata(404);
     if (!$kurulum && ben()) git('/panel');
     $h = [];
+    if ($kurulum) { // sunucu eksikleri ilan veren firmadan önce burada görülsün
+        foreach (['gd', 'mbstring', 'exif'] as $x) if (!extension_loaded($x)) $h[] = "Sunucuda PHP $x eklentisi kapalı. cPanel > Select PHP Version bölümünden açın.";
+        if (function_exists('gd_info') && empty(gd_info()['WebP Support'])) $h[] = 'Sunucudaki GD eklentisi WebP fotoğrafları açamıyor.';
+        if (!is_writable(__DIR__ . '/uploads')) $h[] = 'public/uploads klasörüne yazılamıyor. Klasör iznini 755 yapın.';
+        if (ini_parse_quantity((string) ini_get('upload_max_filesize')) < 10 << 20) $h[] = 'upload_max_filesize en az 10M olmalı.';
+        if (ini_parse_quantity((string) ini_get('post_max_size')) < 60 << 20) $h[] = 'post_max_size en az 64M olmalı.';
+    }
     if ($post) {
         if (!sinir('kayit:' . ip(), 10, 3600)) hata(429);
         $tel = telefon_oku($g('telefon')); $ep = mb_strtolower($g('eposta'));

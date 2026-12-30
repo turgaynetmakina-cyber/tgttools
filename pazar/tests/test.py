@@ -1,13 +1,13 @@
 """Uçtan uca test. Kullanım: python3 tests/test.py [PDO_DSN KULLANICI SIFRE]  (varsayılan: geçici SQLite)"""
 import http.cookiejar, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
-KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KOK = os.environ.get('PAZAR_KOK') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
 dsn, ku, si = (sys.argv[1:4] + ['', '', ''])[:3]
 dsn = dsn or f'sqlite:{tmp}/t.sqlite'
-PORT = 8791; U = f'http://127.0.0.1:{PORT}'; ANAHTAR = 'kurulum-anahtari-test-123'
+PORT = int(os.environ.get('PAZAR_PORT', 8791)); U = f'http://127.0.0.1:{PORT}'; ANAHTAR = 'kurulum-anahtari-test-123'
 open(f'{tmp}/c.php', 'w').write(f"""<?php return ['site_adi'=>'Test Pazarı','slogan'=>'s','site_url'=>'{U}','eposta_gonderen'=>'a@example.com','yonetici_eposta'=>'yon@example.com',
 'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','isletmeci'=>'Deneme İşletmeci Ltd.','eposta_log'=>'{tmp}/posta.txt'];""")
-srv = subprocess.Popen(['php', '-S', f'127.0.0.1:{PORT}', '-t', f'{KOK}/public', f'{KOK}/public/index.php'], env={**os.environ, 'PAZAR_CONFIG': f'{tmp}/c.php'}, stderr=open(f'{tmp}/log', 'w'))
+srv = subprocess.Popen(['php', '-d', 'upload_max_filesize=10M', '-d', 'post_max_size=64M', '-S', f'127.0.0.1:{PORT}', '-t', f'{KOK}/public', f'{KOK}/public/index.php'], env={**os.environ, 'PAZAR_CONFIG': f'{tmp}/c.php'}, stderr=open(f'{tmp}/log', 'w'))
 gecen = 0; kalan = []
 def ok(ad, k):
     global gecen
@@ -44,6 +44,8 @@ try:
     y = Kisi(); y.post('/kurulum', F(0, anahtar='yanlis')); ok('yanlış kurulum anahtarı', y.kod == 422)
     y.post('/kurulum', F(0, anahtar=ANAHTAR)); ok('yönetici kurulumu', 'Yönetici hesabı açıldı' in y.t)
     z.al('/kurulum'); ok('kurulum bir kez çalışır', z.kod == 404)
+    z.al('/robots.txt'); ok('test modunda arama motoruna kapalı', 'Disallow: /\n' in z.t)
+    z.al('/sitemap.xml'); ok('test modunda site haritası yok', z.kod == 404)
     a = Kisi(); a.post('/kayit', F(1, vergi_no='1234567891')); ok('geçersiz vergi no reddedilir', a.kod == 422)
     a.post('/kayit', F(1, sifre='kisa')); ok('kısa şifre reddedilir', a.kod == 422)
     a.post('/kayit', F(1)); ok('firma kaydı', 'Başvurunuz' in a.t)

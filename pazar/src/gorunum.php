@@ -17,6 +17,13 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <?php if (ayar('test_modu')): ?><meta name="robots" content="noindex, nofollow"><?php endif ?>
 <?php if (cevrilir()): foreach (DILLER as $k => $x): ?><link rel="alternate" hreflang="<?= $k ?>" href="<?= e(ayar('site_url') . u(cevrilir(), $k)) ?>">
 <?php endforeach; endif ?>
+<link rel="icon" href="/assets/simge.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0f2a47">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="<?= $ad ?>">
+<meta property="og:title" content="<?= e($baslik ?: t(ayar('slogan'))) ?>">
+<meta property="og:image" content="<?= e(ayar('site_url') . paylasim()) ?>">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/assets/stil.css?v=<?= filemtime(dirname(__DIR__) . '/public/assets/stil.css') ?>">
 </head>
 <body>
@@ -53,6 +60,13 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 function cevrilir(?string $yol = null): string
 {
     static $y = '';
+    return $yol !== null ? $y = $yol : $y;
+}
+
+/** Bağlantı WhatsApp veya LinkedIn'de paylaşılınca çıkan görsel. */
+function paylasim(?string $yol = null): string
+{
+    static $y = '/assets/paylasim.png';
     return $yol !== null ? $y = $yol : $y;
 }
 
