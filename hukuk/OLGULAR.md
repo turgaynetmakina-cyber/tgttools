@@ -1,0 +1,11 @@
+# Hukuk incelemesinin dayandığı olgular
+- Türkiye'de kurulu bir limited şirket, Türkiye'de barındırılacak bir ilan sitesi açıyor. Henüz yayında değil.
+- Vergi numaralı firmalar kendileri üye olur, yönetici onaylar. Kendi fazla, açık kutu, bilenmiş ve ikinci el ürünlerini fiyatlayıp ilan verirler: kesici takım, mengene, tutucu, ölçü aleti; ileride CNC ve üniversal tezgâh.
+- Siteyi işleten şirket aynı sitede kendi stoğunu ve tedarikçilerinden siparişle getirdiği sıfır ürünleri de satar; bu ilanlar "Site sahibinin ürünü" diye ayrılır. Bir kısmı ithaldir.
+- Sitede ödeme, sepet ve sipariş yoktur. Alıcı ilan üzerinden mesaj yazar veya telefon eder; satış, fatura, kargo iki taraf arasında site dışında yapılır. Komisyon ve ilan ücreti şu an yoktur. Ödeme (lisanslı kuruluşla) ve ücretli paket ileride eklenebilir.
+- Alıcı üye olmaz; büyük küçük firma, şahıs işletmesi veya bireysel usta (tüketici) olabilir.
+- Alıcı "Arıyorum" talebi de bırakabilir; iletişim bilgisini yalnız onaylı satıcılar görür.
+- Türkçe sayfada KDV dahil fiyat; yabancı dil sayfalarında (Fas, Suudi Arabistan, Avrupa hedefi) ayrı, KDV'siz ihracat fiyatı. Fiyat girilmemişse "Fiyat sorun" yazar.
+- Ülke, IP'den sunucuda tahmin edilir. Oturum çerezi ve 180 günlük dil çerezi vardır; reklam ve analiz çerezi yoktur.
+- Düşünülen soru: Fiyatı yalnız üyelere göstermek yasal riski azaltır mı, artırır mı? Seçenek: herkese açık KDV dahil fiyat ve üye firmaya ek indirim veya teklif.
+- Mevcut taslak metinler: `pazar/public/index.php` içindeki `kosullar`, `kvkk`, `nasil`, `kayit` bölümleri.
