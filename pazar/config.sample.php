@@ -1,7 +1,7 @@
 <?php
 // Bu dosyayı config.php adıyla kopyalayıp doldurun. config.php depoya eklenmez.
 return [
-    'site_adi'        => 'MachPazar',
+    'site_adi'        => 'ToolRaf',
     'slogan'          => 'Talaşlı imalatın fazla stok ve ikinci el pazarı',
     'site_url'        => 'https://pazar.example.com',   // sonda / olmadan
     'eposta_gonderen' => 'bilgi@example.com',
