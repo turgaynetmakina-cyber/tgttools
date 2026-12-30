@@ -95,7 +95,7 @@ try:
     b.al('/panel/ilan/1'); ok('başkasının ilanı düzenlenemez', b.kod == 404)
     b.post('/panel/ilan/1', {'islem': 'satildi'}, '/panel/ilan'); ok('başkasının ilanı satıldı yapılamaz', b.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'pasif'}, csrf='yanlis'); ok('CSRF koruması', a.kod == 403)
-    a.post('/panel/ilan/1', {**I, 'fiyat': '1000', 'adet': '5'}); z.al('/ilan/1'); ok('fiyat değişikliği yayında kalır', z.kod == 200 and '1.000 TL' in z.t)
+    a.post('/panel/ilan/1', {**I, 'fiyat': '1000', 'adet': '5'}); z.al('/ilan/1'); ok('fiyat değişikliği yayında kalır', z.kod == 200 and '1.000 TL' in z.t); ok('başka firmanın ilanında kargo hariç', 'Kargo hariçtir.' in z.t and 'kargo bizden' not in z.t)
     a.post('/panel/ilan/1', {**I, 'aciklama': 'Bambaşka bir ürün açıklaması'}); z.al('/ilan/1'); ok('içerik değişikliği yeniden onaya gider', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('satıcı onayı atlayamaz', z.kod == 404)
     y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'}); z.post('/ilan/1', {'islem': 'sikayet', 'metin': 'Ürün sahte olabilir'}); y.al('/yonetim'); ok('ilan bildirimi yönetime düşer', 'Ürün sahte olabilir' in y.t)
@@ -136,7 +136,7 @@ try:
     z.al('/ilanlar?q=freze+stok'); ok('stok ürünü adet fiyatıyla görünür', '1.250,50 TL <small>/ adet' in z.t and 'Siparişle' not in z.t)
     z.al('/ilanlar?q=hassas+mengene'); ok('tedarik ürününde süre yazar', 'Siparişle, yaklaşık 10 iş günü' in z.t); no = re.search(r'/ilan/(\d+)', z.t)[1]
     z.al('/ilan/' + no); ok('kaynak adı sitede görünmez', z.kod == 200 and 'kaynak' not in z.t)
-    ok('kendi ilanında kargo kuralı', '5.000 TL ve üzeri siparişte' in z.t); z.al('/ilan/1'); ok('başka firmanın ilanında kargo hariç', 'Kargo hariçtir.' in z.t and 'kargo bizden' not in z.t)
+    ok('kendi ilanında kargo kuralı', '5.000 TL ve üzeri siparişte' in z.t);
     y.post(A, {'islem': 'foto'}, foto=[('K-2.jpg', jpg), ('K-2_2.jpg', jpg), ('YOK.jpg', jpg)]); z.al('/ilan/' + no); ok('fotoğraf stok koduyla eşleşir', 'YOK.jpg' in y.t and len(re.findall('<img', z.t)) == 2)
     yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
     y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=freze+stok'); ok('fiyat güncellenir', '999 TL' in z.t and '>1 ilan<' in z.t)
