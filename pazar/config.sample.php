@@ -10,6 +10,9 @@ return [
     // Her sayfanın altında görünür: unvan, adres, telefon, e-posta, MERSİS no. Alıcı ilk buna bakar.
     'isletmeci'       => "",
 
+    // Yalnız site sahibinin ilanlarında yazar: KDV dahil bu tutar ve üzeri siparişte yurt içi kargo bizden. 0 yazarsanız kapanır.
+    'kargo_bizden'    => 5000,
+
     // Canlıda MySQL: 'mysql:host=localhost;dbname=VERITABANI;charset=utf8mb4'
     'db_dsn'  => 'sqlite:' . __DIR__ . '/data/pazar.sqlite',
     'db_user' => '',

@@ -186,7 +186,7 @@ case 'ilan':
 </div><div>
   <h1 dir="auto"><?= e(baslik($i)) ?></h1>
   <p class="fiyat buyuk"><?= e(fiyat_yaz($i)) ?></p><?php if (vitrin_fiyat($i)['fiyat'] !== null): ?><p class="soluk"><?= t($i['birim'] === 'adet' ? 'Adet fiyatı, KDV dahil' : 'Tamamı için, KDV dahil') ?><?php if ($i['birim'] === 'toplam' && $i['adet'] > 1): $bol = fn($x) => $x === null ? null : $x / $i['adet']; ?><?= dil() === 'tr' ? '. ' : ' ' ?><?= e(t('Adedi yaklaşık %s.', fiyat_yaz(['fiyat' => $bol($i['fiyat']), 'ihr_fiyat' => $bol($i['ihr_fiyat'])] + $i))) ?><?php endif ?></p>
-  <?php if (dil() === 'tr'): ?><p class="soluk">Kargo hariçtir.<?php if ($i['fiyat_tarih']): ?> Fiyat <?= date('d.m.Y', (int) $i['fiyat_tarih']) ?> tarihinden beri geçerlidir.<?php endif ?> Stok ve toplam tutar satıcının yazılı teyidiyle kesinleşir.</p><?php endif; endif ?>
+  <?php if (dil() === 'tr'): ?><p class="soluk"><?php if ($i['ev'] && ($kb = (int) ayar('kargo_bizden')) > 0): $kb = number_format($kb, 0, ',', '.'); ?><b>KDV dahil <?= $kb ?> TL ve üzeri siparişte Türkiye içi kargo bizden.</b> Altındaki siparişte kargo alıcıya aittir.<?php else: ?>Kargo hariçtir.<?php endif; if ($i['fiyat_tarih']): ?> Fiyat <?= date('d.m.Y', (int) $i['fiyat_tarih']) ?> tarihinden beri geçerlidir.<?php endif ?> Stok ve toplam tutar satıcının yazılı teyidiyle kesinleşir.</p><?php endif; endif ?>
   <table><?php foreach ($satir as $k => $t): ?><tr><th scope="row"><?= t($k) ?></th><td dir="auto"><?= e($t) ?></td></tr><?php endforeach ?></table>
   <?php if (dil() !== 'tr'): ?><p class="soluk"><?= t('Açıklama satıcının dilindedir.') ?></p><?php if (!$i['ihracat']): ?><p class="uyari"><?= t('Bu satıcı yurt dışına satış belirtmemiş; önce sorun.') ?></p><?php endif; endif ?>
   <p class="aciklama" dir="auto"><?= nl2br(e($i['aciklama'])) ?></p>
@@ -550,7 +550,7 @@ case 'kosullar':
         . '<li>Site ilan yayımlar; sitede ödeme, sepet ve sipariş yoktur. İlan bağlayıcı teklif, mesaj sipariş değildir.</li>'
         . '<li>"Site sahibinin ürünü" yazan ilanlarda satıcı, siteyi işleten firmadır. Diğer ilanlarda sözleşme alıcı ile ilan sahibi firma arasında kurulur; fatura, teslim, ayıp ve iadeden ilan sahibi sorumludur. İşletmecinin kanundan doğan sorumluluğu saklıdır.</li>'
         . '<li>Yalnız vergi mükellefi firmalar ilan verir. Firma bilgilerinin doğru olduğunu ve ürünü satmaya yetkili olduğunu beyan eder. Ürün başkasına aitse sahibinin unvanını ve vergi numarasını bildirir.</li>'
-        . '<li>Türkçe ilanda fiyat Türk lirası ve KDV dahil yazılır. Yabancı dildeki fiyat yalnız Türkiye dışına teslim için geçerlidir. Kargo fiyata dahil değildir.</li>'
+        . '<li>Türkçe ilanda fiyat Türk lirası ve KDV dahil yazılır. Yabancı dildeki fiyat yalnız Türkiye dışına teslim için geçerlidir. İlanda aksi yazmıyorsa kargo fiyata dahil değildir.</li>'
         . '<li>Fotoğraf satılan ürüne ait olur. İkinci el, açık kutu, bilenmiş veya eksik ürün ve bilinen kusur açıkça yazılır. Üretildiği ülke doğru yazılır. Sıfır ve ithal üründe imalatçı veya ithalatçı bilgisi ve gerekli Türkçe uyarılar açıklamaya eklenir. Stokta olmayan ürünün temin süresi yazılır.</li>'
         . '<li>Hacizli, rehinli, çalıntı, kaçak, taklit veya güvensiz ürün yayımlanamaz. Yaptırım uygulanan kişi ve ülkelere satış için site kullanılamaz.</li>'
         . '<li>Tüketiciye satan firma ön bilgilendirme, cayma ve ayıplı mal kurallarını kendisi uygular. Yalnız işletmelere satan firma bunu ilanda belirtir ve satıştan önce alıcının vergi kaydını ister.</li>'

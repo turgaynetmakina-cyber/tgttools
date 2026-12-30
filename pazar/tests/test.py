@@ -6,7 +6,7 @@ dsn, ku, si = (sys.argv[1:4] + ['', '', ''])[:3]
 dsn = dsn or f'sqlite:{tmp}/t.sqlite'
 PORT = int(os.environ.get('PAZAR_PORT', 8791)); U = f'http://127.0.0.1:{PORT}'; ANAHTAR = 'kurulum-anahtari-test-123'
 open(f'{tmp}/c.php', 'w').write(f"""<?php return ['site_adi'=>'Test Pazarı','slogan'=>'s','site_url'=>'{U}','eposta_gonderen'=>'a@example.com','yonetici_eposta'=>'yon@example.com',
-'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','isletmeci'=>'Deneme İşletmeci Ltd.','eposta_log'=>'{tmp}/posta.txt'];""")
+'db_dsn'=>'{dsn}','db_user'=>'{ku}','db_pass'=>'{si}','test_modu'=>true,'kargo_bizden'=>5000,'test_sifresi'=>'gir','kurulum_anahtari'=>'{ANAHTAR}','isletmeci'=>'Deneme İşletmeci Ltd.','eposta_log'=>'{tmp}/posta.txt'];""")
 srv = subprocess.Popen(['php', '-d', 'upload_max_filesize=10M', '-d', 'post_max_size=64M', '-S', f'127.0.0.1:{PORT}', '-t', f'{KOK}/public', f'{KOK}/public/index.php'], env={**os.environ, 'PAZAR_CONFIG': f'{tmp}/c.php'}, stderr=open(f'{tmp}/log', 'w'))
 gecen = 0; kalan = []
 def ok(ad, k):
@@ -136,6 +136,7 @@ try:
     z.al('/ilanlar?q=freze+stok'); ok('stok ürünü adet fiyatıyla görünür', '1.250,50 TL <small>/ adet' in z.t and 'Siparişle' not in z.t)
     z.al('/ilanlar?q=hassas+mengene'); ok('tedarik ürününde süre yazar', 'Siparişle, yaklaşık 10 iş günü' in z.t); no = re.search(r'/ilan/(\d+)', z.t)[1]
     z.al('/ilan/' + no); ok('kaynak adı sitede görünmez', z.kod == 200 and 'kaynak' not in z.t)
+    ok('kendi ilanında kargo kuralı', '5.000 TL ve üzeri siparişte' in z.t); z.al('/ilan/1'); ok('başka firmanın ilanında kargo hariç', 'Kargo hariçtir.' in z.t and 'kargo bizden' not in z.t)
     y.post(A, {'islem': 'foto'}, foto=[('K-2.jpg', jpg), ('K-2_2.jpg', jpg), ('YOK.jpg', jpg)]); z.al('/ilan/' + no); ok('fotoğraf stok koduyla eşleşir', 'YOK.jpg' in y.t and len(re.findall('<img', z.t)) == 2)
     yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
     y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=freze+stok'); ok('fiyat güncellenir', '999 TL' in z.t and '>1 ilan<' in z.t)
