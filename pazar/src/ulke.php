@@ -27,7 +27,7 @@ function ulke_oneri(): string
     static $s = null;
     if ($s !== null) return $s;
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-    if (isset(DILLER[$_COOKIE['dil'] ?? '']) || $ua === '' || preg_match('/bot|crawl|spider|slurp|google|bing|yandex|facebook|whatsapp|telegram|preview|monitor|curl|wget/i', $ua)) return $s = '';
+    if (isset(DILLER[$_COOKIE['dil'] ?? '']) || $ua === '' || preg_match('/bot|claude|perplexity|chatgpt|openai|crawl|spider|slurp|google|bing|yandex|facebook|whatsapp|telegram|preview|monitor|curl|wget/i', $ua)) return $s = '';
     $ip = PHP_SAPI === 'cli-server' ? ($_SERVER['HTTP_X_DENEME_IP'] ?? ip()) : ip(); // başlık yalnız geliştirme sunucusunda okunur
     $d = ulke_dili($ip);
     return $s = $d === 'tr' ? '' : $d;

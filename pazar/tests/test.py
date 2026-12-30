@@ -1,5 +1,5 @@
 """Uçtan uca test. Kullanım: python3 tests/test.py [PDO_DSN KULLANICI SIFRE]  (varsayılan: geçici SQLite)"""
-import http.cookiejar, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import http.cookiejar, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 KOK = os.environ.get('PAZAR_KOK') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp()
 dsn, ku, si = (sys.argv[1:4] + ['', '', ''])[:3]
@@ -75,7 +75,7 @@ try:
     a.post('/panel/ilan/1', {**I, 'yil': '20x4'}); ok('bozuk üretim yılı reddedilir', a.kod == 422)
     I = {**I, 'ihracat': '1', 'yil': '2014', 'ihr_fiyat': '990,5', 'ihr_para': 'EUR', 'baslik_en': 'Carbide end mill 10.5 mm'}
     a.post('/panel/ilan/1', I); y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'})
-    for q in ('end mill', 'cutting tools', 'outils coupants', 'عدد القطع'):
+    for q in ('end mill', 'cutting tools', 'outils coupants', 'أدوات القطع'):
         z.al('/en/ilanlar?q=' + urllib.parse.quote(q)); ok(f'yabancı dilde arama: {q}', '/en/ilan/1-carbide-end-mill' in z.t)
     for d in ('', '/en', '/fr', '/ar'):
         for s in ('', '/ilanlar', '/ilan/1', '/nasil'): z.al((d + s) or '/'); ok(f'sayfa {d}{s}', z.kod == 200)
@@ -84,6 +84,10 @@ try:
     z.post('/ar/ilan/1', {'islem': 'mesaj', 'ad': 'Buyer', 'ulke': 'Morocco', 'iletisim': '+212 600 000 000', 'metin': 'Is it available?'}); a.al('/panel'); ok('ülke satıcıya görünür', '(Morocco)' in a.t)
     z.al('/ilan/1'); ok('Türkçe vitrinde KDV dahil fiyat', '1.250,50 $' in z.t and 'KDV dahil' in z.t and '990' not in z.t)
     a.post('/panel/ilan/1', {**I, 'ihr_fiyat': ''}); z.al('/en/ilan/1'); ok('ihracat fiyatı yoksa yurt içi fiyat sızmaz', 'Ask for price' in z.t and '1,250.50' not in z.t); z.al('/en/ilanlar'); ok('listede de sızmaz', 'Ask for price' in z.t and '1,250.50' not in z.t); a.post('/panel/ilan/1', I)
+    z.al('/ilanlar?q=10.5+mm'); ok('ölçü iki yazımla bulunur', '>0 ilan<' not in z.t)
+    z.al('/ilan/1'); m = re.search(r'<script type="application/ld\+json">(.*?)</script>', z.t); j = json.loads(m[1]); ok('ürün verisi okunur', j['@type'] == 'Product' and j['offers']['priceCurrency'] == 'USD' and 'itemCondition' not in j['offers'] and 'rel="canonical"' in z.t)
+    ok('cep telefonunda WhatsApp düğmesi', 'wa.me/905' in z.t)
+    a.post('/panel/ilan/1', I, foto=[('0', jpg)]); z.al('/ilan/1'); ok('adı 0 olan fotoğraf onaya düşer', z.kod == 404); y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'})
     z.al('/en/panel'); ok('panel yalnız Türkçe', z.kod == 404)
     b.al('/panel'); ok('mesaj başka firmaya görünmez', 'var mı?' not in b.t); a.al('/panel'); ok('mesaj satıcıya görünür', 'var mı?' in a.t)
     b.al('/panel/ilan/1'); ok('başkasının ilanı düzenlenemez', b.kod == 404)
@@ -108,8 +112,10 @@ try:
     z.post('/ariyorum/' + kod[1], {}); a.al('/arananlar'); ok('talep sahibi kaldırabilir', '999 88 77' not in a.t); z.al('/ariyorum/' + kod[1]); ok('kaldırma bağlantısı bir kez çalışır', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'satildi'}); z.al('/ilan/1'); ok('satılan ilan kalkar', z.kod == 404)
     a.post('/panel/ilan/1', {'islem': 'yayinda'}); z.al('/ilan/1'); ok('tekrar yayına alınır', z.kod == 200)
+    a.al('/panel'); once = a.url
     c = Kisi(); c.post('/sifre', {'eposta': 'f1@example.com'}); kod = re.findall(r'/sifre/(\w+)', open(f'{tmp}/posta.txt').read())[-1]
     c.post('/sifre/' + kod, {'sifre': 'yepyeni-sifre-2'}); c.al('/sifre/' + kod); ok('şifre bağlantısı bir kez geçerli', 'süresi dolmuş' in c.t)
+    a.al('/panel'); ok('şifre değişince eski oturum kapanır', once.endswith('/panel') and a.url.endswith('/giris'))
     c.post('/giris', {'eposta': 'f1@example.com', 'sifre': 'uzun-sifre-1'}); ok('eski şifre geçmez', c.kod == 422)
     c.post('/giris', {'eposta': 'F1@example.com', 'sifre': 'yepyeni-sifre-2'}); ok('yeni şifreyle giriş', c.url.endswith('/panel'))
     y.post('/yonetim', {'id': 2, 'islem': 'firma-engelle'}); z.al('/ilan/1'); ok('engelli firmanın ilanı kalkar', z.kod == 404); c.al('/panel'); ok('engelli firma oturumu düşer', c.url.endswith('/giris'))
@@ -128,8 +134,13 @@ try:
     z.al('/ilan/' + no); ok('kaynak adı sitede görünmez', z.kod == 200 and 'kaynak' not in z.t)
     y.post(A, {'islem': 'foto'}, foto=[('K-2.jpg', jpg), ('K-2_2.jpg', jpg), ('YOK.jpg', jpg)]); z.al('/ilan/' + no); ok('fotoğraf stok koduyla eşleşir', 'YOK.jpg' in y.t and len(re.findall('<img', z.t)) == 2)
     yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
-    y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=K-1'); ok('fiyat güncellenir', '999 $' in z.t and '>1 ilan<' in z.t)
-    yuk(B + S2, 'tedarikci-1', durdur='1'); y.post(A, {'islem': 'yayinla'}); z.al('/ilanlar?q=K-1'); ok('başka kaynağa dokunmaz', '>1 ilan<' in z.t)
+    y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=freze+stok'); ok('fiyat güncellenir', '999 $' in z.t and '>1 ilan<' in z.t)
+    yuk(B + S2, 'tedarikci-1', durdur='1'); y.post(A, {'islem': 'yayinla'}); z.al('/ilanlar?q=freze+stok'); ok('başka kaynağa dokunmaz', '>1 ilan<' in z.t)
+    # Denetim bulguları
+    z.al('/ilanlar?q=K-1'); ok('stok kodu aramada çıkmaz', '>0 ilan<' in z.t)
+    z.al('/ilanlar?cap_min=' + '9' * 400); ok('aşırı uzun sayı hata vermez', z.kod == 200)
+    yuk(B + S1.replace('Carbide end mill 12', '')); ok('ihracatta İngilizce başlık gerekir', y.kod == 422 and 'baslik_en' in y.t)
+    z.al('/%09/evil.example/?dil=tr'); ok('boşluklu adres dışarı yönlendirmez', z.url.startswith(U + '/evil')); z.jar.clear('127.0.0.1', '/', 'dil')
     # Ülkeye göre açılış
     def yer(ip, yol='/', ua='Mozilla/5.0', k=None): k = k or z; k.al(yol, baslik={'X-Deneme-Ip': ip, 'User-Agent': ua}); return k.url[len(U):]
     for ad, ip, h in [('Türkiye', '88.255.1.1', '/'), ('Fas', '105.128.0.1', '/fr'), ('Suudi Arabistan', '212.118.128.1', '/ar'), ('ABD', '8.8.8.8', '/en'), ('bilinmeyen', '192.168.1.1', '/')]: ok(f'açılış: {ad}', yer(ip) == h)

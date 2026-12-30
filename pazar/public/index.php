@@ -36,6 +36,7 @@ if ($yol === '/saglik') { // aksama izleme servisi bu adresi yoklar
 $https = ($_SERVER['HTTPS'] ?? '') === 'on' || str_starts_with((string) ayar('site_url'), 'https://');
 session_name('pazar');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https, 'path' => '/']);
+ini_set('session.use_strict_mode', '1');
 session_start();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
@@ -51,7 +52,7 @@ if (ayar('test_modu') && empty($_SESSION['test'])) {
     header('X-Robots-Tag: noindex');
     $h = [];
     if ($post && $yol === '/test') {
-        if (!sinir('test:' . ip(), 10, 900)) $h[] = 'Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin.';
+        if (!sinir('test:' . ip_anahtar(), 10, 900)) $h[] = 'Çok fazla deneme yapıldı. 15 dakika sonra yeniden deneyin.';
         elseif (ayar('test_sifresi') !== '' && hash_equals((string) ayar('test_sifresi'), $g('sifre'))) { $_SESSION['test'] = 1; git('/'); }
         else $h[] = 'Şifre yanlış.';
     }
@@ -62,7 +63,8 @@ if (ayar('test_modu') && empty($_SESSION['test'])) {
 // Dil menüsünden seçim: hatırla ve adresi temizle.
 if (!$post && isset(DILLER[$q('dil')])) {
     setcookie('dil', $q('dil'), ['expires' => time() + 180 * 86400, 'path' => '/', 'samesite' => 'Lax', 'secure' => $https, 'httponly' => true]);
-    header('Location: ' . '/' . ltrim($yol, '/\\'), true, 302);
+    $k = array_diff_key($_GET, ['dil' => 1]);
+    header('Location: ' . '/' . ltrim(preg_replace('/[\x00-\x20\x7f]+/', '', $yol), '/\\') . ($k ? '?' . http_build_query($k) : ''), true, 302);
     exit;
 }
 // Yurt dışından ana adrese gelen, ihracat vitrininde başlar. Oturum açmış satıcı yönlendirilmez.
@@ -114,6 +116,10 @@ case 'ilanlar':
     $n = sayi("SELECT COUNT(*) FROM ilan i JOIN firma f ON f.id = i.firma_id $w", $a);
     $sf = max(1, min((int) $q('s') ?: 1, max(1, (int) ceil($n / 24))));
     $liste = hepsi(ILAN_SEC . "$w ORDER BY i.yayin DESC, i.id DESC LIMIT 24 OFFSET " . ($sf - 1) * 24, $a);
+    $k = isset(KATEGORILER[$q('kategori')]) ? '?kategori=' . $q('kategori') : '';
+    $k .= $sf > 1 ? ($k ? '&' : '?') . "s=$sf" : '';
+    foreach (DILLER as $d => $x) $es[$d] = u('/ilanlar', $d) . $k;
+    esler($es);
     $bag = fn(int $s) => u('/ilanlar') . '?' . e(http_build_query(array_filter(['q' => $q('q'), 'kategori' => $q('kategori'), 'durum' => $q('durum'), 'cap_min' => $q('cap_min'), 'cap_max' => $q('cap_max'), 'ihracat' => $q('ihracat'), 's' => $s])));
     ob_start(); ?>
 <h1><?= e(t(KATEGORILER[$q('kategori')] ?? 'İlanlar')) ?></h1>
@@ -138,7 +144,12 @@ case 'ilan':
     $yayinda = $i && $i['durum'] === 'yayinda' && !hepsi("SELECT 1 FROM firma WHERE id = ? AND durum <> 'onayli'", [$i['firma_id']]);
     if (!$i || (!$yayinda && !$gorebilir)) hata(404);
     $h = []; $v = $_POST;
-    if ($yayinda) cevrilir('/ilan/' . $i['id']);
+    if ($yayinda) {
+        cevrilir('/ilan/' . $i['id']);
+        $simdi = dil(); $es = [];
+        foreach ($i['ihracat'] ? array_keys(DILLER) : ['tr'] as $d) { dil($d); $es[$d] = ilan_yolu($i); }
+        dil($simdi); esler($es);
+    }
     if ($post && $yayinda) {
         if ($g('web') !== '') git(ilan_yolu($i), t('Mesajınız satıcıya iletildi.')); // gizli alanı yalnız botlar doldurur
         $sikayet = $g('islem') === 'sikayet';
@@ -149,7 +160,7 @@ case 'ilan':
             if (dil() !== 'tr' && $g('ulke') === '') $h[] = t('Ülkenizi yazın.');
             if (!filter_var($g('iletisim'), FILTER_VALIDATE_EMAIL) && !preg_match('/^\+?[\d\s()\-]{10,20}$/', $g('iletisim'))) $h[] = t('Size dönülebilecek bir telefon veya e-posta yazın.');
         }
-        if (!$h && !sinir('mesaj:' . ip(), 10, 3600)) hata(429);
+        if (!$h && !sinir('mesaj:' . ip_anahtar(), 10, 3600)) hata(429);
         if (!$h && $sikayet) {
             sorgu('INSERT INTO sikayet (ilan_id, metin, kayit) VALUES (?, ?, ?)', [$i['id'], $m, time()]);
             eposta((string) ayar('yonetici_eposta'), 'İlan bildirimi: ' . $i['baslik'], $m . "\n\n" . ayar('site_url') . '/yonetim');
@@ -163,7 +174,7 @@ case 'ilan':
         http_response_code(422);
     }
     $fotolar = hepsi('SELECT * FROM foto WHERE ilan_id = ? ORDER BY id', [$i['id']]);
-    $satir = array_filter(['Üretim yılı' => $i['yil'], 'Ürün durumu' => t(DURUMLAR[$i['durum_urun']]), 'Marka' => $i['marka'], 'Ürün kodu' => $i['kod'], 'Çap' => $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) . ' mm' : '', 'Adet' => $i['adet'], 'Teslim' => $i['temin'] ? t('Siparişle, yaklaşık %s iş günü', $i['temin']) : t('Satıcının stoğunda'), 'Yurt dışına satış' => $i['ihracat'] ? t('Satıcı kabul ediyor') : '', 'İlan no' => $i['id']]);
+    $satir = array_filter(['Üretim yılı' => $i['yil'], 'Ürün durumu' => t(DURUMLAR[$i['durum_urun']]), 'Marka' => $i['marka'], 'Ürün kodu' => $i['kod'], 'Çap' => $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) . ' mm' : '', 'Adet' => $i['temin'] ? '' : $i['adet'], 'Teslim' => $i['temin'] ? t('Siparişle, yaklaşık %s iş günü', $i['temin']) : t('Satıcının stoğunda'), 'Yurt dışına satış' => $i['ihracat'] ? t('Satıcı kabul ediyor') : '', 'İlan no' => $i['id']]);
     if ($fotolar) paylasim('/uploads/' . $fotolar[0]['dosya']);
     ob_start(); ?>
 <p class="soluk"><a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a> / <a href="<?= u('/ilanlar') ?>?kategori=<?= e($i['kategori']) ?>"><?= e(t(KATEGORILER[$i['kategori']])) ?></a></p>
@@ -179,7 +190,7 @@ case 'ilan':
   <?php if (dil() !== 'tr'): ?><p class="soluk"><?= t('Açıklama satıcının dilindedir.') ?></p><?php if (!$i['ihracat']): ?><p class="uyari"><?= t('Bu satıcı yurt dışına satış belirtmemiş; önce sorun.') ?></p><?php endif; endif ?>
   <p class="aciklama" dir="auto"><?= nl2br(e($i['aciklama'])) ?></p>
   <section class="satici"><h2><?= ikon('onay') ?><?= e($i['unvan']) ?></h2><p><?= e($i['sehir']) ?>. <?= t($i['ev'] ? 'Bu firma siteyi de işletir.' : 'Vergi numarası kontrol edilmiş firma.') ?></p>
-  <?php if ($yayinda): ?><p class="dugmeler"><a class="dugme" dir="ltr" href="tel:+<?= e($i['telefon']) ?>">+<?= e($i['telefon']) ?></a> <a class="dugme ikincil" rel="noopener" href="https://wa.me/<?= e($i['telefon']) ?>?text=<?= rawurlencode(t('Merhaba, %1$s sitesindeki "%2$s" ilanınız için yazıyorum.', ayar('site_adi'), baslik($i)) . ' ' . ayar('site_url') . '/ilan/' . $i['id']) ?>"><?= t("WhatsApp'tan yaz") ?></a></p><?php endif ?></section>
+  <?php if ($yayinda): ?><p class="dugmeler"><a class="dugme" dir="ltr" href="tel:+<?= e($i['telefon']) ?>">+<?= e($i['telefon']) ?></a><?php if (str_starts_with($i['telefon'], '905')): ?> <a class="dugme ikincil" rel="noopener" href="https://wa.me/<?= e($i['telefon']) ?>?text=<?= rawurlencode(t('Merhaba, %1$s sitesindeki "%2$s" ilanınız için yazıyorum.', ayar('site_adi'), baslik($i)) . ' ' . ayar('site_url') . '/ilan/' . $i['id']) ?>"><?= t("WhatsApp'tan yaz") ?></a><?php endif ?></p><?php endif ?></section>
   <?php if ($yayinda): ?>
   <p class="uyari"><?= t('Malı görmeden veya ölçü ve adet için yazılı teyit almadan ödeme yapmayın. Fatura isteyin.') ?></p>
   <form class="form" method="post"><h2><?= t('Satıcıya mesaj') ?></h2><?= csrf_alan() ?><input type="hidden" name="islem" value="mesaj"><input class="gizli" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -189,9 +200,28 @@ case 'ilan':
   <details><summary><?= t('Bu ilanı bildir') ?></summary><form class="form" method="post"><?= csrf_alan() ?><input type="hidden" name="islem" value="sikayet"><label><?= t('Sorun nedir?') ?><textarea name="metin" rows="3" maxlength="2000" required></textarea></label><button class="dugme ikincil"><?= t('Bildir') ?></button></form></details>
   <?php endif ?>
 </div></div><?php
-    sayfa(baslik($i), ob_get_clean(), dil() === 'tr' ? $i['aciklama'] : baslik($i));
+    $vf = vitrin_fiyat($i); $govde = ob_get_clean();
+    $ozet = implode(', ', array_filter([baslik($i), $vf['fiyat'] !== null ? fiyat_yaz($i) . ($i['birim'] === 'adet' ? ' ' . t('/ adet') : '') : '', t(DURUMLAR[$i['durum_urun']]), $i['temin'] ? t('Siparişle, yaklaşık %s iş günü', $i['temin']) : t('%s adet', $i['adet']), $i['sehir']])) . '. ' . (dil() === 'tr' ? $i['aciklama'] : '');
+    if ($yayinda && isset(esler()[dil()])) {
+        $adres = ayar('site_url') . esler()[dil()];
+        $urun = array_filter(['@context' => 'https://schema.org', '@type' => 'Product', 'name' => baslik($i), 'url' => $adres, 'sku' => (string) $i['id'], 
+            'category' => t(KATEGORILER[$i['kategori']]), 'description' => $i['aciklama'], 'brand' => $i['marka'] !== '' ? ['@type' => 'Brand', 'name' => $i['marka']] : null,
+            'image' => array_map(fn($r) => ayar('site_url') . '/uploads/' . $r['dosya'], $fotolar),
+            'additionalProperty' => $i['cap'] !== null ? [['@type' => 'PropertyValue', 'name' => t('Çap'), 'value' => (float) $i['cap'], 'unitCode' => 'MMT']] : null]);
+        if ($vf['fiyat'] !== null) { // fiyatsız Offer geçersizdir; "Fiyat sorun" ilanında hiç yazılmaz
+            $urun['offers'] = ['@type' => 'Offer', 'url' => $adres, 'price' => number_format((float) $vf['fiyat'], 2, '.', ''), 'priceCurrency' => $vf['para'],
+                'availability' => 'https://schema.org/' . ($i['temin'] ? 'BackOrder' : 'InStock'), 'itemCondition' => match ($i['durum_urun']) { 'sifir' => 'https://schema.org/NewCondition', 'acik-kutu' => null, default => 'https://schema.org/UsedCondition' },
+                'inventoryLevel' => $i['temin'] ? null : ['@type' => 'QuantitativeValue', 'value' => (int) $i['adet']],
+                'priceSpecification' => ['@type' => 'UnitPriceSpecification', 'price' => number_format((float) $vf['fiyat'], 2, '.', ''), 'priceCurrency' => $vf['para'], 'valueAddedTaxIncluded' => dil() === 'tr', 'referenceQuantity' => ['@type' => 'QuantitativeValue', 'value' => $i['birim'] === 'adet' ? 1 : (int) $i['adet'], 'unitCode' => 'C62']],
+                'seller' => ['@type' => 'Organization', 'name' => $i['unvan'], 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $i['sehir'], 'addressCountry' => 'TR']]];
+        }
+        if (isset($urun['offers'])) $urun['offers'] = array_filter($urun['offers'], fn($x) => $x !== null);
+        $govde .= '<script type="application/ld+json">' . json_encode($urun, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) . '</script>';
+    }
+    sayfa(baslik($i), $govde, $ozet);
 
 case 'arananlar':
+    talep_kapat();
     $f = ben();
     $satici = $f && $f['durum'] === 'onayli';
     $tl = hepsi("SELECT * FROM talep WHERE durum = 'yayinda' AND kayit > ? ORDER BY id DESC LIMIT 100", [time() - TALEP_SURE]);
@@ -203,7 +233,7 @@ case 'ariyorum':
     if ($kod = $p[1] ?? '') { // talep sahibinin kaldırma bağlantısı
         $x = bir("SELECT * FROM talep WHERE kod = ? AND durum <> 'kapali'", [hash('sha256', $kod)]) ?? hata(404);
         // Kapanan talebin kişisel bilgisi saklanmaz.
-        if ($post) { sorgu("UPDATE talep SET durum = 'kapali', ad = '', firma = '', iletisim = '' WHERE id = ?", [$x['id']]); git(u('/arananlar'), t('Talebiniz kaldırıldı.')); }
+        if ($post) { talep_kapat((int) $x['id']); git(u('/arananlar'), t('Talebiniz kaldırıldı.')); }
         sayfa(t('Talebi kaldır'), '<div class="dar"><h1>' . t('Talebi kaldır') . '</h1><p dir="auto">' . e($x['baslik']) . '</p><form method="post">' . csrf_alan() . '<button class="dugme">' . t('Talebi kaldır') . '</button></form></div>');
     }
     $h = []; $v = $post ? $_POST : ['baslik' => mb_substr($q('q'), 0, 160)];
@@ -215,7 +245,7 @@ case 'ariyorum':
         if ($g('ad') === '') $h[] = t('Adınızı yazın.');
         if (dil() !== 'tr' && $g('ulke') === '') $h[] = t('Ülkenizi yazın.');
         if (!filter_var($g('iletisim'), FILTER_VALIDATE_EMAIL) && !preg_match('/^\+?[\d\s()\-]{10,20}$/', $g('iletisim'))) $h[] = t('Size dönülebilecek bir telefon veya e-posta yazın.');
-        if (!$h && !sinir('talep:' . ip(), 5, 3600)) hata(429);
+        if (!$h && !sinir('talep:' . ip_anahtar(), 5, 3600)) hata(429);
         if (!$h) {
             $kod = bin2hex(random_bytes(16));
             sorgu('INSERT INTO talep (baslik, kategori, butce, metin, ad, firma, ulke, iletisim, kod, kayit) VALUES (?,?,?,?,?,?,?,?,?,?)', [mb_substr($g('baslik'), 0, 160), $g('kategori'), mb_substr($g('butce'), 0, 60), mb_substr($g('metin'), 0, 2000), mb_substr($g('ad'), 0, 120), mb_substr($g('firma'), 0, 200), mb_substr($g('ulke'), 0, 60), mb_substr($g('iletisim'), 0, 190), hash('sha256', $kod), time()]);
@@ -246,7 +276,7 @@ case 'kurulum':
         if (ini_parse_quantity((string) ini_get('post_max_size')) < 60 << 20) $h[] = 'post_max_size en az 64M olmalı.';
     }
     if ($post) {
-        if (!sinir('kayit:' . ip(), 10, 3600)) hata(429);
+        if (!sinir('kayit:' . ip_anahtar(), 10, 3600)) hata(429);
         $tel = telefon_oku($g('telefon')); $ep = mb_strtolower($g('eposta'));
         if ($kurulum && !hash_equals((string) ayar('kurulum_anahtari'), $g('anahtar'))) $h[] = 'Kurulum anahtarı yanlış.';
         foreach (['unvan' => 'Firma unvanını', 'yetkili' => 'Yetkili adını', 'sehir' => 'Şehri'] as $k => $t) if ($g($k) === '') $h[] = "$t yazın.";
@@ -260,8 +290,7 @@ case 'kurulum':
             sorgu('INSERT INTO firma (unvan, vergi_no, yetkili, eposta, telefon, sehir, sifre, durum, yonetici, ev, kayit) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                 [mb_substr($g('unvan'), 0, 200), $g('vergi_no'), mb_substr($g('yetkili'), 0, 120), $ep, $tel, mb_substr($g('sehir'), 0, 60), password_hash($g('sifre'), PASSWORD_DEFAULT), $kurulum ? 'onayli' : 'bekliyor', (int) $kurulum, (int) $kurulum, time()]);
             $yeni = (int) db()->lastInsertId();
-            session_regenerate_id(true);
-            $_SESSION['firma'] = $yeni;
+            oturum_ac($yeni);
             if (!$kurulum) eposta((string) ayar('yonetici_eposta'), 'Yeni firma başvurusu: ' . $g('unvan'), 'Onaylamak için: ' . ayar('site_url') . '/yonetim');
             git('/panel', $kurulum ? 'Yönetici hesabı açıldı.' : 'Başvurunuz alındı. Onaylanınca e-posta göndereceğiz.');
         }
@@ -278,13 +307,12 @@ case 'giris':
     if (ben()) git('/panel');
     $h = [];
     if ($post) {
-        if (!sinir('giris:' . ip(), 20, 900) || !sinir('giris:' . mb_substr(mb_strtolower($g('eposta')), 0, 150), 8, 900)) hata(429);
+        if (!sinir('giris:' . ip_anahtar(), 20, 900) || !sinir('giris:' . ip_anahtar() . mb_substr(mb_strtolower($g('eposta')), 0, 100), 8, 900) || !sinir('giris:' . mb_substr(mb_strtolower($g('eposta')), 0, 150), 100, 900)) hata(429);
         $f = bir('SELECT * FROM firma WHERE eposta = ?', [mb_strtolower($g('eposta'))]);
         // Hesap yoksa da aynı süre harcanır; e-postanın kayıtlı olup olmadığı anlaşılmaz.
         $tamam = password_verify($g('sifre'), $f['sifre'] ?? '$2y$10$zIOgbbTYExd7qUJxSchUzOaPZC6TVbHN9b6vNCY0yXqZ.MeuK2Q5O');
         if ($f && $tamam && $f['durum'] !== 'engelli') {
-            session_regenerate_id(true);
-            $_SESSION['firma'] = $f['id'];
+            oturum_ac((int) $f['id']);
             git($f['yonetici'] ? '/yonetim' : '/panel');
         }
         $h[] = 'E-posta veya şifre yanlış.';
@@ -306,7 +334,7 @@ case 'sifre':
         if (strlen($g('sifre')) < 10) $h[] = 'Şifre en az 10 karakter olmalı.';
         else { sorgu('UPDATE firma SET sifre = ?, sifir_kod = NULL, sifir_son = NULL WHERE id = ?', [password_hash($g('sifre'), PASSWORD_DEFAULT), $f['id']]); git('/giris', 'Şifreniz değişti. Giriş yapabilirsiniz.'); }
     } elseif ($post) {
-        if (!sinir('sifre:' . ip(), 5, 3600)) hata(429);
+        if (!sinir('sifre:' . ip_anahtar(), 5, 3600)) hata(429);
         if ($x = bir("SELECT * FROM firma WHERE eposta = ? AND durum <> 'engelli'", [mb_strtolower($g('eposta'))])) {
             $yeni = bin2hex(random_bytes(24));
             sorgu('UPDATE firma SET sifir_kod = ?, sifir_son = ? WHERE id = ?', [hash('sha256', $yeni), time() + 3600, $x['id']]);
@@ -349,12 +377,13 @@ case 'panel':
             if ($g('cap') !== '' && ($cap === null || $cap > 9999)) $h[] = 'Çapı sayıyla yazın. Örnek: 8,5';
             if ($g('fiyat') !== '' && (!$fiyat || $fiyat > 999999999)) $h[] = 'Fiyatı sayıyla yazın veya "Fiyat sorun" için boş bırakın.';
             if ($g('ihr_fiyat') !== '' && (!$ihrFiyat || $ihrFiyat > 999999999)) $h[] = 'İhracat fiyatını sayıyla yazın veya boş bırakın.';
+            if ($g('ihracat') && mb_strlen($g('baslik_en')) < 5) $h[] = 'Yurt dışına satılan ürüne İngilizce başlık yazın.';
             if (mb_strlen($g('aciklama')) < 10) $h[] = 'Açıklamada adet, eksik ve kusur bilgisini yazın.';
             if ($g('yil') !== '' && (!preg_match('/^(19|20)\d\d$/', $g('yil')) || (int) $g('yil') > (int) date('Y') + 1)) $h[] = 'Üretim yılını dört rakamla yazın. Örnek: 2014';
             if (!$h) {
                 $d = [mb_substr($g('baslik'), 0, 160), $g('kategori'), $g('durum_urun'), mb_substr($g('marka'), 0, 80), mb_substr($g('kod'), 0, 80), $cap, (int) $g('adet'), $fiyat, $g('para'), $g('ihracat') ? 1 : 0, mb_substr($g('aciklama'), 0, 5000), mb_substr($g('baslik_en'), 0, 160), $g('yil'), isset(BIRIMLER[$g('birim')]) ? $g('birim') : 'toplam', $ihrFiyat, isset(PARALAR[$g('ihr_para')]) ? $g('ihr_para') : 'USD'];
-                $d[] = sade("$d[0] $d[3] $d[4] " . KATEGORILER[$d[1]] . " $d[10] $d[11]" . kategori_dilleri($d[1]) . ($cap !== null ? ' ' . cap_yaz($cap) : ''));
-                $fotoVar = array_filter((array) ($_FILES['foto']['name'] ?? []));
+                $d[] = ara_metni(['baslik' => $d[0], 'marka' => $d[3], 'kod' => $d[4], 'kategori' => $d[1], 'aciklama' => $d[10], 'baslik_en' => $d[11], 'cap' => $cap]);
+                $fotoVar = array_filter((array) ($_FILES['foto']['name'] ?? []), fn($a) => $a !== '');
                 // Yalnız fiyat veya adet değiştiyse ilan yayında kalır; diğer değişiklikler yeniden onaya gider.
                 $ayni = $i && $i['durum'] !== 'ret' && !$fotoVar && [$d[0], $d[1], $d[2], $d[3], $d[4], $d[10], $d[11], $d[12]] === [$i['baslik'], $i['kategori'], $i['durum_urun'], $i['marka'], $i['kod'], $i['aciklama'], $i['baslik_en'], $i['yil']]
                     && ($cap === null ? $i['cap'] === null : $i['cap'] !== null && abs($cap - (float) $i['cap']) < 0.0005);
@@ -415,7 +444,8 @@ case 'yonetim':
             foreach ((array) ($d['name'] ?? []) as $k => $ad) {
                 if ($d['error'][$k] === UPLOAD_ERR_NO_FILE) continue;
                 $kok = pathinfo($ad, PATHINFO_FILENAME); // KOD.jpg veya KOD_2.jpg
-                $i = bir('SELECT id FROM ilan WHERE firma_id = ? AND stok_kod = ?', [$f['id'], $kok]) ?? bir('SELECT id FROM ilan WHERE firma_id = ? AND stok_kod = ?', [$f['id'], preg_replace('/_\d$/', '', $kok)]);
+                $bul = fn(string $s) => $s === '' ? null : bir('SELECT id FROM ilan WHERE firma_id = ? AND stok_kod = ?', [$f['id'], $s]);
+                $i = $bul($kok) ?? $bul(preg_replace('/_\d$/', '', $kok));
                 if (!$i) { $eslesmeyen[] = $ad; continue; }
                 $x = foto_kaydet((int) $i['id'], array_map(fn($v) => [$v[$k]], array_intersect_key($d, ['name' => 1, 'tmp_name' => 1, 'error' => 1])));
                 if ($x) array_push($h, ...$x); else $n++;
@@ -472,7 +502,7 @@ case 'yonetim':
         }
         if (in_array($is, ['talep-onayla', 'talep-kaldir'], true)) {
             if ($is === 'talep-onayla') sorgu("UPDATE talep SET durum = 'yayinda' WHERE id = ? AND durum = 'bekliyor'", [$id]);
-            else sorgu("UPDATE talep SET durum = 'kapali', ad = '', firma = '', iletisim = '' WHERE id = ?", [$id]);
+            else talep_kapat($id);
             git('/yonetim', $is === 'talep-onayla' ? 'Talep yayında.' : 'Talep kaldırıldı.');
         }
         if ($is === 'sikayet-kapat') { sorgu('UPDATE sikayet SET kapandi = 1 WHERE id = ?', [$id]); git('/yonetim', 'Bildirim kapatıldı.'); }
@@ -499,6 +529,6 @@ case 'nasil':
 case 'kosullar':
     sayfa('Kullanım koşulları', '<div class="dar"><h1>Kullanım koşulları</h1><p class="uyari">Taslak metin. Yayından önce hukukçu kontrolünden geçmelidir.</p><ul><li>Yalnızca vergi mükellefi firmalar ilan verebilir.</li><li>İlandaki ürün satıcının mülkiyetinde olmalı veya tedarikçisinden temin edebildiği bir ürün olmalıdır. Stokta olmayan ürünün temin süresi ilanda yazılır. Hacizli, çalıntı, kaçak veya taklit ürün yayınlanamaz.</li><li>Fotoğraflar satılan ürüne ait olmalı; eksik adet ve kusur açıkça yazılmalıdır.</li><li>Satış sözleşmesi alıcı ile satıcı arasında kurulur. Fatura, teslim, ayıp ve iade satıcının sorumluluğundadır.</li><li>Yaptırım uygulanan ülke ve kişilere satış için ilan kullanılamaz.</li><li>Kurallara uymayan ilan kaldırılır, hesap kapatılabilir.</li></ul></div>');
 case 'kvkk':
-    sayfa('Kişisel veriler', '<div class="dar"><h1>Kişisel veriler</h1><p class="uyari">Taslak metin. Veri sorumlusu bilgileri eklenmeli ve hukukçu kontrolünden geçmelidir.</p><ul><li><b>Satıcı:</b> unvan, vergi numarası, yetkili adı, telefon, e-posta ve şehir. Unvan, şehir ve telefon ilanlarda gösterilir; vergi numarası gösterilmez.</li><li><b>Alıcı:</b> mesaj formuna yazdığı ad, firma, iletişim bilgisi ve mesaj. Yalnızca ilan sahibi firmaya iletilir.</li><li><b>Arıyorum talebi:</b> aranan ürün ve bütçe herkese açıktır; ad ve iletişim bilgisini yalnızca onaylı satıcılar ve yönetici görür. Talep 60 gün sonra yayından kalkar.</li><li><b>Dil seçimi:</b> bağlandığınız ülke IP adresinden sunucumuzda tahmin edilir ve yurt dışı ziyaretçiye uygun dil açılır; ülke bilgisi kaydedilmez, dışarı gönderilmez. Dili elle seçerseniz tercih çerezde 180 gün saklanır. Ülke verisi: Number Resource Organization (nro.net), CC BY 4.0.</li><li><b>Güvenlik:</b> kötüye kullanımı önlemek için IP adresi bir gün saklanır.</li><li><b>Çerez:</b> yalnızca oturum çerezi kullanılır.</li></ul></div>');
+    sayfa('Kişisel veriler', '<div class="dar"><h1>Kişisel veriler</h1><p class="uyari">Taslak metin. Veri sorumlusu bilgileri eklenmeli ve hukukçu kontrolünden geçmelidir.</p><ul><li><b>Satıcı:</b> unvan, vergi numarası, yetkili adı, telefon, e-posta ve şehir. Unvan, şehir ve telefon ilanlarda gösterilir; vergi numarası gösterilmez.</li><li><b>Alıcı:</b> mesaj formuna yazdığı ad, firma, iletişim bilgisi ve mesaj. Yalnızca ilan sahibi firmaya iletilir.</li><li><b>Arıyorum talebi:</b> aranan ürün ve bütçe herkese açıktır; ad ve iletişim bilgisini yalnızca onaylı satıcılar ve yönetici görür. Talep 60 gün sonra yayından kalkar.</li><li><b>Dil seçimi:</b> bağlandığınız ülke IP adresinden sunucumuzda tahmin edilir ve yurt dışı ziyaretçiye uygun dil açılır; ülke bilgisi kaydedilmez, dışarı gönderilmez. Dili elle seçerseniz tercih çerezde 180 gün saklanır. Ülke verisi: Number Resource Organization (nro.net), CC BY 4.0.</li><li><b>Güvenlik:</b> kötüye kullanımı önlemek için IP adresi bir gün saklanır.</li><li><b>Çerez:</b> oturum ve dil tercihi çerezi kullanılır.</li></ul></div>');
 }
 hata(404);

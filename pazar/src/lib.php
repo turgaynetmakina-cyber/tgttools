@@ -46,6 +46,12 @@ function u(string $yol, ?string $d = null): string
     return $d === 'tr' ? $yol : "/$d" . ($yol === '/' ? '' : $yol);
 }
 function baslik(array $i): string { return dil() !== 'tr' && $i['baslik_en'] !== '' ? $i['baslik_en'] : $i['baslik']; }
+/** Arama metni. Stok kodu ve kaynak bilerek yoktur; tedarikçi buradan anlaşılmasın. */
+function ara_metni(array $i): string
+{
+    $c = $i['cap'] !== null ? cap_yaz($i['cap']) : '';
+    return sade("$i[baslik] $i[marka] $i[kod] " . KATEGORILER[$i['kategori']] . " $i[aciklama] $i[baslik_en]" . kategori_dilleri($i['kategori']) . ($c !== '' ? " $c mm " . str_replace(',', '.', $c) . " mm {$c}mm" : ''));
+}
 /** Yabancı alıcı kendi dilindeki kategori adıyla da arayabilsin. */
 function kategori_dilleri(string $k): string
 {
@@ -143,6 +149,7 @@ function ilan_yolu(array $i): string { return u('/ilan/' . $i['id'] . '-' . kisa
 function sayi_oku(string $s): ?float
 {
     $s = str_replace(' ', '', trim($s));
+    if (strlen($s) > 20) return null;
     if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $s)) $s = str_replace(['.', ','], ['', '.'], $s);
     else $s = str_replace(',', '.', $s);
     return preg_match('/^\d+(\.\d+)?$/', $s) ? (float) $s : null;
@@ -150,7 +157,7 @@ function sayi_oku(string $s): ?float
 /** Türkçe sayfada KDV dahil yurt içi fiyatı, yabancı dilde ayrıca girilen ihracat fiyatı geçerlidir. */
 function vitrin_fiyat(array $i): array
 {
-    return dil() === 'tr' ? $i : ['fiyat' => $i['ihr_fiyat'], 'para' => $i['ihr_para']] + $i;
+    return dil() === 'tr' ? $i : ['fiyat' => $i['ihracat'] ? $i['ihr_fiyat'] : null, 'para' => $i['ihr_para']] + $i;
 }
 function fiyat_yaz(array $i): string
 {
@@ -202,6 +209,12 @@ function sinir(string $anahtar, int $adet, int $saniye): bool
     return true;
 }
 function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? '-'; }
+/** Hız sınırı anahtarı: IPv6'da bir bağlantının bütün /64 aralığı tek ziyaretçi sayılır. */
+function ip_anahtar(): string
+{
+    $a = @inet_pton(ip());
+    return $a !== false && strlen($a) === 16 && !str_starts_with($a, str_repeat("\0", 10)) ? bin2hex(substr($a, 0, 8)) : ip();
+}
 
 function eposta(string $kime, string $konu, string $metin): void
 {
@@ -222,7 +235,22 @@ function ben(): ?array
 {
     static $f = false;
     if ($f === false) $f = isset($_SESSION['firma']) ? bir("SELECT * FROM firma WHERE id = ? AND durum <> 'engelli'", [$_SESSION['firma']]) : null;
+    // Şifre değişince eski oturumlar kapanır.
+    if ($f && !hash_equals(hash('sha256', $f['sifre']), (string) ($_SESSION['ozet'] ?? ''))) { unset($_SESSION['firma'], $_SESSION['ozet']); $f = null; }
     return $f;
+}
+function oturum_ac(int $id): void
+{
+    session_regenerate_id(true);
+    unset($_SESSION['csrf'], $_SESSION['aktar']);
+    $_SESSION['firma'] = $id;
+    $_SESSION['ozet'] = hash('sha256', (string) bir('SELECT sifre FROM firma WHERE id = ?', [$id])['sifre']);
+}
+/** Kapanan veya süresi dolan talepte kişisel bilgi bırakmaz. */
+function talep_kapat(?int $id = null): void
+{
+    $b = "UPDATE talep SET durum = 'kapali', ad = '', firma = '', iletisim = '', metin = '' WHERE ";
+    $id ? sorgu($b . 'id = ?', [$id]) : sorgu($b . "durum <> 'kapali' AND kayit < ?", [time() - TALEP_SURE]);
 }
 function git(string $yol, string $mesaj = ''): never
 {
@@ -256,8 +284,8 @@ function foto_kaydet(int $ilan, array $dosyalar): array
         if ($var >= MAX_FOTO) { $hatalar[] = 'En fazla ' . MAX_FOTO . ' fotoğraf eklenebilir; fazlası alınmadı.'; break; }
         $b = $kod === UPLOAD_ERR_OK && is_uploaded_file($tmp) && filesize($tmp) <= 10_000_000 ? @getimagesize($tmp) : false;
         $ac = $b ? [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$b[2]] ?? null : null;
-        if (!$ac || $b[0] * $b[1] > 40_000_000 || !($kaynak = @$ac($tmp))) {
-            $hatalar[] = "$ad yüklenemedi. JPG, PNG veya WebP olmalı ve 10 MB'ı geçmemeli.";
+        if (!$ac || $b[0] * $b[1] > 24_000_000 || !($kaynak = @$ac($tmp))) {
+            $hatalar[] = "$ad yüklenemedi. JPG, PNG veya WebP olmalı; 10 MB'ı ve 24 megapikseli geçmemeli.";
             continue;
         }
         if ($b[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {

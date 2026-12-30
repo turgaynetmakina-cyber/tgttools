@@ -41,6 +41,7 @@ function aktar_oku(string $dosya): array
         if ($x['fiyat'] !== '' && (!$fiyat || $fiyat > 999999999)) $h[] = 'fiyat okunamadı';
         if ($x['ihracat_fiyat'] !== '' && (!$ihrFiyat || $ihrFiyat > 999999999)) $h[] = 'ihracat_fiyat okunamadı';
         if (!isset(PARALAR[$ihrPara])) $h[] = 'ihracat_para TRY, USD veya EUR olmalı';
+        if (in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) && $x['baslik_en'] === '') $h[] = 'ihracat ürününde baslik_en gerekli';
         if (mb_strlen($x['aciklama']) < 10) $h[] = 'aciklama en az 10 karakter olmalı';
         if ($h) { $hata[] = "Satır $no ({$x['stok_kodu']}): " . implode('; ', $h); continue; }
         $satirlar[] = ['stok_kod' => $x['stok_kodu'], 'baslik' => $x['baslik'], 'baslik_en' => mb_substr($x['baslik_en'], 0, 160), 'kategori' => $x['kategori'], 'durum_urun' => $x['durum'],
@@ -62,7 +63,7 @@ function aktar_uygula(int $firma, string $kaynak, array $satirlar, bool $durdur,
     try {
         foreach ($satirlar as $s) {
             $a = mb_strtolower($s['stok_kod']);
-            $s['ara'] = sade("$s[baslik] $s[marka] $s[kod] $s[stok_kod] " . KATEGORILER[$s['kategori']] . " $s[aciklama] $s[baslik_en]" . kategori_dilleri($s['kategori']) . ($s['cap'] !== null ? ' ' . cap_yaz($s['cap']) : ''));
+            $s['ara'] = ara_metni($s);
             if ($i = $var[$a] ?? null) {
                 $say['guncel']++; unset($var[$a]);
                 // Satıldı işaretlenen ürün listede yeniden varsa tekrar yayına girer.

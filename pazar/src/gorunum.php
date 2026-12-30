@@ -15,8 +15,9 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <title><?= $baslik ? e($baslik) . ' | ' . $ad : $ad . ' | ' . e(t(ayar('slogan'))) ?></title>
 <?php if ($aciklama): ?><meta name="description" content="<?= e(mb_substr($aciklama, 0, 155)) ?>"><?php endif ?>
 <?php if (ayar('test_modu')): ?><meta name="robots" content="noindex, nofollow"><?php endif ?>
-<?php if (cevrilir()): foreach (DILLER as $k => $x): ?><link rel="alternate" hreflang="<?= $k ?>" href="<?= e(ayar('site_url') . u(cevrilir(), $k)) ?>">
-<?php endforeach; endif ?>
+<?php $es = esler() ?: (cevrilir() ? array_combine(array_keys(DILLER), array_map(fn($k) => u(cevrilir(), $k), array_keys(DILLER))) : []); if ($es): ?><link rel="canonical" href="<?= e(ayar('site_url') . ($es[dil()] ?? $es['tr'])) ?>">
+<?php if (count($es) > 1): foreach ($es + ['x-default' => $es['en']] as $k => $x): ?><link rel="alternate" hreflang="<?= $k ?>" href="<?= e(ayar('site_url') . $x) ?>">
+<?php endforeach; endif; endif ?>
 <link rel="icon" href="/assets/simge.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0f2a47">
 <meta property="og:type" content="website">
@@ -29,8 +30,8 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <body>
 <a class="atla" href="#icerik"><?= t('İçeriğe geç') ?></a>
 <?php if (ayar('test_modu')): ?><p class="test"><?= t('Test sürümü: ilanlar gerçek satış için değildir.') ?></p><?php endif ?>
-<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><span class="vitrin"><?= t('Yurt içi satış: fiyatlar KDV dahil') ?></span><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k)) ?>?dil=<?= $k ?>" rel="nofollow" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
-<?php if (dil() === 'tr' && cevrilir() && !$f && ($o = ulke_oneri()) !== ''): ?><p class="serit" lang="<?= $o ?>" dir="<?= $o === 'ar' ? 'rtl' : 'ltr' ?>"><a href="<?= e(u(cevrilir(), $o)) ?>?dil=<?= $o ?>" rel="nofollow"><?= ['en' => 'Buying from outside Türkiye? See export prices in English', 'fr' => 'Vous achetez hors de Turquie ? Voir les prix export en français', 'ar' => 'تشتري من خارج تركيا؟ اعرض أسعار التصدير بالعربية'][$o] ?></a></p><?php endif ?>
+<?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><span class="vitrin"><?= t('Yurt içi satış: fiyatlar KDV dahil') ?></span><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k) . '?' . http_build_query(['dil' => $k] + $_GET)) ?>" rel="nofollow" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
+<?php if (dil() === 'tr' && cevrilir() && !$f && ($o = ulke_oneri()) !== '' && (!esler() || isset(esler()[$o]))): ?><p class="serit" lang="<?= $o ?>" dir="<?= $o === 'ar' ? 'rtl' : 'ltr' ?>"><a href="<?= e(u(cevrilir(), $o)) ?>?dil=<?= $o ?>" rel="nofollow"><?= ['en' => 'Buying from outside Türkiye? See export prices in English', 'fr' => 'Vous achetez hors de Turquie ? Voir les prix export en français', 'ar' => 'تشتري من خارج تركيا؟ اعرض أسعار التصدير بالعربية'][$o] ?></a></p><?php endif ?>
 <header><div class="en">
   <a class="marka" href="<?= u('/') ?>"><?= ikon('insert') ?><?= $ad ?></a>
   <nav aria-label="<?= t('Ana menü') ?>">
@@ -62,6 +63,13 @@ function cevrilir(?string $yol = null): string
 {
     static $y = '';
     return $yol !== null ? $y = $yol : $y;
+}
+
+/** Kanonik adres ve öteki dillerdeki eşleri: dil => yol. Boşsa cevrilir() kullanılır. */
+function esler(?array $y = null): array
+{
+    static $e = [];
+    return $y !== null ? $e = $y : $e;
 }
 
 /** Bağlantı WhatsApp veya LinkedIn'de paylaşılınca çıkan görsel. */
@@ -125,7 +133,7 @@ function ikon(string $k): string
 function kart(array $i): string
 {
     $resim = $i['foto'] ? '<img src="/uploads/k-' . e($i['foto']) . '" alt="" loading="lazy">' : '<span class="fotosuz">' . ikon($i['kategori']) . '</span>';
-    $oz = array_filter([$i['marka'], $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) : '', t('%s adet', $i['adet'])]);
+    $oz = array_filter([$i['marka'], $i['cap'] !== null ? 'Ø' . cap_yaz($i['cap']) : '', $i['temin'] ? '' : t('%s adet', $i['adet'])]);
     return '<li class="kart"><a href="' . e(ilan_yolu($i)) . '"><div class="gorsel">' . $resim . '</div><div class="yazi">'
         . '<span class="durum d-' . e($i['durum_urun']) . '">' . e(t(DURUMLAR[$i['durum_urun']])) . '</span><h3 dir="auto">' . e(baslik($i)) . '</h3><p>' . e(implode(' · ', $oz)) . '</p>'
         . ($i['temin'] ? '<p class="temin">' . t('Siparişle, yaklaşık %s iş günü', $i['temin']) . '</p>' : '') . '<p class="fiyat">' . e(fiyat_yaz($i)) . (vitrin_fiyat($i)['fiyat'] !== null && $i['birim'] === 'adet' ? ' <small>' . t('/ adet') . '</small>' : '') . '</p><p class="firma">' . ikon('onay') . '<span><bdi>' . e($i['unvan']) . '</bdi><br><small>' . e($i['sehir']) . ($i['ev'] ? ' · ' . t('Site sahibinin ürünü') : '') . '</small></span></p></div></a></li>';
