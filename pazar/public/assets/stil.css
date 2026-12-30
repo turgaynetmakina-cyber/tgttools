@@ -74,3 +74,4 @@ footer{background:var(--lacivert);color:#c4d2e0;border:0;padding:34px 0 30px}foo
 @media(max-width:560px){header .en{position:relative}header nav{width:100%}header nav>.dugme{position:absolute;top:12px;inset-inline-end:20px}.kategoriler a{flex-direction:column;align-items:flex-start;gap:8px;padding:12px;font-size:.95rem;position:relative}.kategoriler span{position:absolute;top:12px;inset-inline-end:12px}.kategoriler .ikon{width:32px;height:32px}h1{font-size:1.85rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .yazi .temin{color:#8a5a00;font-weight:600}.fiyat small{font-size:.9rem;font-weight:600;color:var(--soluk)}
+.vitrin{margin-inline-end:auto;padding:5px 0;font-weight:600;color:var(--yesil)}@media(max-width:560px){.diller .en{flex-wrap:wrap;gap:0 16px}.vitrin{flex-basis:100%;padding-bottom:0}}

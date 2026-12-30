@@ -73,15 +73,17 @@ try:
     for d, s in [('en', 'Cutting tools'), ('fr', 'Outils coupants'), ('ar', 'dir="rtl"')]:
         z.al(f'/{d}/ilanlar'); ok(f'{d}: ihracat kapalı ilan listelenmez', z.kod == 200 and s in z.t and '/ilan/1' not in z.t)
     a.post('/panel/ilan/1', {**I, 'yil': '20x4'}); ok('bozuk üretim yılı reddedilir', a.kod == 422)
-    I = {**I, 'ihracat': '1', 'yil': '2014', 'baslik_en': 'Carbide end mill 10.5 mm'}
+    I = {**I, 'ihracat': '1', 'yil': '2014', 'ihr_fiyat': '990,5', 'ihr_para': 'EUR', 'baslik_en': 'Carbide end mill 10.5 mm'}
     a.post('/panel/ilan/1', I); y.post('/yonetim', {'id': 1, 'islem': 'ilan-onayla'})
     for q in ('end mill', 'cutting tools', 'outils coupants', 'عدد القطع'):
         z.al('/en/ilanlar?q=' + urllib.parse.quote(q)); ok(f'yabancı dilde arama: {q}', '/en/ilan/1-carbide-end-mill' in z.t)
     for d in ('', '/en', '/fr', '/ar'):
         for s in ('', '/ilanlar', '/ilan/1', '/nasil'): z.al((d + s) or '/'); ok(f'sayfa {d}{s}', z.kod == 200)
-    z.al('/en/ilan/1'); ok('İngilizce ilan', 'Carbide end mill' in z.t and '1,250.50 $' in z.t and '2014' in z.t and 'Ø10.5 mm' in z.t)
+    z.al('/en/ilan/1'); ok('İngilizce ilan', 'Carbide end mill' in z.t and '990.50 €' in z.t and '1,250.50' not in z.t and 'Export price' in z.t and '2014' in z.t and 'Ø10.5 mm' in z.t)
     z.post('/en/ilan/1', {'islem': 'mesaj', 'ad': 'Buyer', 'iletisim': '+212 600 000 000', 'metin': 'Is it available?'}); ok('yabancı alıcı ülke yazmalı', z.kod == 422 and 'Enter your country' in z.t)
     z.post('/ar/ilan/1', {'islem': 'mesaj', 'ad': 'Buyer', 'ulke': 'Morocco', 'iletisim': '+212 600 000 000', 'metin': 'Is it available?'}); a.al('/panel'); ok('ülke satıcıya görünür', '(Morocco)' in a.t)
+    z.al('/ilan/1'); ok('Türkçe vitrinde KDV dahil fiyat', '1.250,50 $' in z.t and 'KDV dahil' in z.t and '990' not in z.t)
+    a.post('/panel/ilan/1', {**I, 'ihr_fiyat': ''}); z.al('/en/ilan/1'); ok('ihracat fiyatı yoksa yurt içi fiyat sızmaz', 'Ask for price' in z.t and '1,250.50' not in z.t); z.al('/en/ilanlar'); ok('listede de sızmaz', 'Ask for price' in z.t and '1,250.50' not in z.t); a.post('/panel/ilan/1', I)
     z.al('/en/panel'); ok('panel yalnız Türkçe', z.kod == 404)
     b.al('/panel'); ok('mesaj başka firmaya görünmez', 'var mı?' not in b.t); a.al('/panel'); ok('mesaj satıcıya görünür', 'var mı?' in a.t)
     b.al('/panel/ilan/1'); ok('başkasının ilanı düzenlenemez', b.kod == 404)

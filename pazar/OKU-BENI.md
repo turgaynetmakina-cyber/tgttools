@@ -19,6 +19,7 @@ Firmalar kaydolur, siz onaylarsınız, ürünlerini kendileri yükler. Alıcı s
 Yönetim > Toplu ürün yükle. Örnek: `public/assets/urun-sablonu.csv`. Her tedarikçiye ayrı kaynak adı verin; aynı kaynağı yeniden yüklemek fiyat ve adetleri günceller. Kaynak adı ve stok kodu eşleşme içindir. Alış fiyatını dosyaya koymayın.
 - kategori: kesici-takim, insert, tutucu, baglama, olcu, toplu, aksesuar, cnc-tezgah, universal
 - durum: sifir, acik-kutu, bilenmis, kullanilmis
+- fiyat: yurt içi, **KDV dahil**. ihracat_fiyat: KDV'siz, yalnız yabancı dildeki sayfalarda görünür; boşsa "Fiyat sorun" yazar
 - temin_gun: 0 stokta, 1 ve üzeri siparişle
 
 ## Yedek

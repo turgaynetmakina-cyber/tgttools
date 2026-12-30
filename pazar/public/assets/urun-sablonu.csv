@@ -1,3 +1,3 @@
-stok_kodu;baslik;kategori;durum;marka;urun_kodu;cap;adet;fiyat;para;birim;temin_gun;ihracat;aciklama;baslik_en
-ORNEK-001;Ø10 4 ağız karbür freze;kesici-takim;sifir;TGT;EM10-4;10;25;12,50;USD;adet;0;evet;Kapalı kutu, stoktan teslim. Kargo alıcıya aittir.;Ø10 4-flute carbide end mill
-ORNEK-002;150 mm hassas mengene;baglama;sifir;;;;5;210;EUR;adet;10;evet;Siparişle tedarik edilir. Ölçü ve teslim süresi siparişte teyit edilir.;150 mm precision vise
+stok_kodu;baslik;kategori;durum;marka;urun_kodu;cap;adet;fiyat;para;birim;temin_gun;ihracat;ihracat_fiyat;ihracat_para;aciklama;baslik_en
+ORNEK-001;Ø10 4 ağız karbür freze;kesici-takim;sifir;TGT;EM10-4;10;25;600;TRY;adet;0;evet;12,50;USD;Kapalı kutu, stoktan teslim. Kargo alıcıya aittir.;Ø10 4-flute carbide end mill
+ORNEK-002;150 mm hassas mengene;baglama;sifir;;;;5;12.000;TRY;adet;10;evet;;;Siparişle tedarik edilir. Ölçü ve teslim süresi siparişte teyit edilir.;150 mm precision vise

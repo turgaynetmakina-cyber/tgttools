@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // Site sahibinin ürün listesini (CSV) ilanlara çevirir. Eşleşme: kaynak adı + stok kodu.
 
-const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'aciklama', 'baslik_en'];
+const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'ihracat_fiyat', 'ihracat_para', 'aciklama', 'baslik_en'];
 
 /** @return array{0: list<array>, 1: list<string>} satırlar ve hatalar */
 function aktar_oku(string $dosya): array
@@ -25,6 +25,7 @@ function aktar_oku(string $dosya): array
         $h = [];
         $cap = $x['cap'] === '' ? null : sayi_oku($x['cap']); $fiyat = $x['fiyat'] === '' ? null : sayi_oku($x['fiyat']);
         $para = strtoupper($x['para'] ?: 'TRY'); if ($para === 'TL') $para = 'TRY';
+        $ihrFiyat = $x['ihracat_fiyat'] === '' ? null : sayi_oku($x['ihracat_fiyat']); $ihrPara = strtoupper($x['ihracat_para'] ?: 'USD');
         $birim = $x['birim'] ?: 'adet'; $temin = $x['temin_gun'] === '' ? '0' : $x['temin_gun'];
         if ($x['stok_kodu'] === '' || mb_strlen($x['stok_kodu']) > 80) $h[] = 'stok_kodu boş veya çok uzun';
         elseif (isset($gorulen[mb_strtolower($x['stok_kodu'])])) $h[] = 'stok_kodu dosyada iki kez geçiyor';
@@ -38,10 +39,12 @@ function aktar_oku(string $dosya): array
         if (!preg_match('/^\d{1,3}$/', $temin)) $h[] = 'temin_gun 0-999 olmalı';
         if ($x['cap'] !== '' && ($cap === null || $cap > 9999)) $h[] = 'cap okunamadı';
         if ($x['fiyat'] !== '' && (!$fiyat || $fiyat > 999999999)) $h[] = 'fiyat okunamadı';
+        if ($x['ihracat_fiyat'] !== '' && (!$ihrFiyat || $ihrFiyat > 999999999)) $h[] = 'ihracat_fiyat okunamadı';
+        if (!isset(PARALAR[$ihrPara])) $h[] = 'ihracat_para TRY, USD veya EUR olmalı';
         if (mb_strlen($x['aciklama']) < 10) $h[] = 'aciklama en az 10 karakter olmalı';
         if ($h) { $hata[] = "Satır $no ({$x['stok_kodu']}): " . implode('; ', $h); continue; }
         $satirlar[] = ['stok_kod' => $x['stok_kodu'], 'baslik' => $x['baslik'], 'baslik_en' => mb_substr($x['baslik_en'], 0, 160), 'kategori' => $x['kategori'], 'durum_urun' => $x['durum'],
-            'marka' => mb_substr($x['marka'], 0, 80), 'kod' => mb_substr($x['urun_kodu'], 0, 80), 'cap' => $cap, 'adet' => (int) $x['adet'], 'fiyat' => $fiyat, 'para' => $para, 'birim' => $birim,
+            'marka' => mb_substr($x['marka'], 0, 80), 'kod' => mb_substr($x['urun_kodu'], 0, 80), 'cap' => $cap, 'adet' => (int) $x['adet'], 'fiyat' => $fiyat, 'para' => $para, 'birim' => $birim, 'ihr_fiyat' => $ihrFiyat, 'ihr_para' => $ihrPara,
             'temin' => (int) $temin, 'ihracat' => in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) ? 1 : 0, 'aciklama' => mb_substr($x['aciklama'], 0, 5000)];
         if (count($satirlar) > 5000) return [[], ['Bir dosyada en fazla 5000 ürün olabilir.']];
     }

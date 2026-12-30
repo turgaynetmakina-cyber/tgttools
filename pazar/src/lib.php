@@ -101,7 +101,7 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             durum_urun VARCHAR(20) NOT NULL, marka VARCHAR(80) NOT NULL DEFAULT '', kod VARCHAR(80) NOT NULL DEFAULT '',
             cap DECIMAL(8,3) NULL, adet INT NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL DEFAULT 'TRY',
             ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
-            birim VARCHAR(10) NOT NULL DEFAULT 'toplam', temin INT NOT NULL DEFAULT 0, kaynak VARCHAR(40) NOT NULL DEFAULT '', stok_kod VARCHAR(80) NOT NULL DEFAULT '',
+            birim VARCHAR(10) NOT NULL DEFAULT 'toplam', ihr_fiyat DECIMAL(14,2) NULL, ihr_para VARCHAR(3) NOT NULL DEFAULT 'USD', temin INT NOT NULL DEFAULT 0, kaynak VARCHAR(40) NOT NULL DEFAULT '', stok_kod VARCHAR(80) NOT NULL DEFAULT '',
             durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
             kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
         "CREATE TABLE IF NOT EXISTS mesaj (id $id, ilan_id INT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',
@@ -147,8 +147,14 @@ function sayi_oku(string $s): ?float
     else $s = str_replace(',', '.', $s);
     return preg_match('/^\d+(\.\d+)?$/', $s) ? (float) $s : null;
 }
+/** Türkçe sayfada KDV dahil yurt içi fiyatı, yabancı dilde ayrıca girilen ihracat fiyatı geçerlidir. */
+function vitrin_fiyat(array $i): array
+{
+    return dil() === 'tr' ? $i : ['fiyat' => $i['ihr_fiyat'], 'para' => $i['ihr_para']] + $i;
+}
 function fiyat_yaz(array $i): string
 {
+    $i = vitrin_fiyat($i);
     if ($i['fiyat'] === null) return t('Fiyat sorun');
     $f = (float) $i['fiyat'];
     [$o, $b] = ['tr' => [',', '.'], 'fr' => [',', "\u{202F}"]][dil()] ?? ['.', ','];

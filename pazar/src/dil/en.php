@@ -20,7 +20,7 @@
 'Bu aramaya uyan ilan yok. Daha kısa bir kod deneyin veya süzgeçleri temizleyin.'=>'No listings match this search. Try a shorter code or clear the filters.',
 'Önceki'=>'Previous','Sonraki'=>'Next','Sayfa %s'=>'Page %s',
 'Marka'=>'Brand','Ürün kodu'=>'Product code','Çap'=>'Diameter','Üretim yılı'=>'Year of manufacture','Adet'=>'Quantity','Yurt dışına satış'=>'Export','Satıcı kabul ediyor'=>'Seller ships abroad','İlan no'=>'Listing no.',
-'Fotoğraf eklenmemiş'=>'No photo','%1$s, fotoğraf %2$s'=>'%1$s, photo %2$s','Tamamı için, KDV hariç'=>'For the whole lot, excluding VAT, shipping and import duties',
+'Fotoğraf eklenmemiş'=>'No photo','%1$s, fotoğraf %2$s'=>'%1$s, photo %2$s','Tamamı için, KDV dahil'=>'Export price for the whole lot. Shipping and import duties not included. Valid only for delivery outside Türkiye.',
 'Açıklama satıcının dilindedir.'=>'The description is in the seller’s language. Ask the seller about anything unclear.',
 'Bu satıcı yurt dışına satış belirtmemiş; önce sorun.'=>'This seller has not offered export. Ask before ordering.',
 'Bu firma siteyi de işletir.'=>'This company also runs the site.','Vergi numarası kontrol edilmiş firma.'=>'Turkish company, checked before approval.',
@@ -66,7 +66,8 @@
 'Satıcının stoğunda'=>'In seller’s stock',
 'Siparişle, yaklaşık %s iş günü'=>'To order, about %s working days',
 '/ adet'=>'/ pc',
-'Adet fiyatı, KDV hariç'=>'Price per piece, excluding VAT, shipping and import duties',
+'Adet fiyatı, KDV dahil'=>'Export price per piece. Shipping and import duties not included. Valid only for delivery outside Türkiye.',
+'Yurt içi satış: fiyatlar KDV dahil'=>'Export sales: prices exclude Turkish VAT',
 'nasil'=>['Search by code, brand or diameter. You see only listings whose seller ships abroad.','Message the seller. Confirm quantity, condition and photos of the actual item in writing.','Agree on price, currency, delivery term (Incoterm) and who handles customs.','For used machines, check your country’s import rules before paying.'],
 'Site şu an ödeme almaz ve satışa taraf olmaz.'=>'This site does not take payments and is not a party to the sale.',
 ];

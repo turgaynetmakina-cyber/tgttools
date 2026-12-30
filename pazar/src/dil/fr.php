@@ -20,7 +20,7 @@
 'Bu aramaya uyan ilan yok. Daha kısa bir kod deneyin veya süzgeçleri temizleyin.'=>'Aucune annonce ne correspond. Essayez un code plus court ou effacez les filtres.',
 'Önceki'=>'Précédent','Sonraki'=>'Suivant','Sayfa %s'=>'Page %s',
 'Marka'=>'Marque','Ürün kodu'=>'Référence','Çap'=>'Diamètre','Üretim yılı'=>'Année de fabrication','Adet'=>'Quantité','Yurt dışına satış'=>'Export','Satıcı kabul ediyor'=>'Le vendeur expédie à l’étranger','İlan no'=>'Annonce n°',
-'Fotoğraf eklenmemiş'=>'Pas de photo','%1$s, fotoğraf %2$s'=>'%1$s, photo %2$s','Tamamı için, KDV hariç'=>'Pour le lot entier, hors TVA, transport et droits de douane',
+'Fotoğraf eklenmemiş'=>'Pas de photo','%1$s, fotoğraf %2$s'=>'%1$s, photo %2$s','Tamamı için, KDV dahil'=>'Prix export pour le lot entier, hors transport et droits de douane. Valable uniquement pour une livraison hors de Turquie.',
 'Açıklama satıcının dilindedir.'=>'La description est dans la langue du vendeur. Interrogez-le en cas de doute.',
 'Bu satıcı yurt dışına satış belirtmemiş; önce sorun.'=>'Ce vendeur n’a pas indiqué d’export. Demandez avant de commander.',
 'Bu firma siteyi de işletir.'=>'Cette entreprise exploite aussi le site.','Vergi numarası kontrol edilmiş firma.'=>'Entreprise turque, contrôlée avant validation.',
@@ -66,7 +66,8 @@
 'Satıcının stoğunda'=>'En stock chez le vendeur',
 'Siparişle, yaklaşık %s iş günü'=>'Sur commande, environ %s jours ouvrés',
 '/ adet'=>'/ pièce',
-'Adet fiyatı, KDV hariç'=>'Prix à la pièce, hors TVA, transport et droits de douane',
+'Adet fiyatı, KDV dahil'=>'Prix export à la pièce, hors transport et droits de douane. Valable uniquement pour une livraison hors de Turquie.',
+'Yurt içi satış: fiyatlar KDV dahil'=>'Vente à l’export : prix hors TVA turque',
 'nasil'=>['Cherchez par code, marque ou diamètre. Seules les annonces expédiables à l’étranger s’affichent.','Écrivez au vendeur. Faites confirmer par écrit la quantité, l’état et les photos de l’article réel.','Convenez du prix, de la devise, de l’Incoterm et de qui s’occupe de la douane.','Pour une machine d’occasion, vérifiez les règles d’importation de votre pays avant de payer.'],
 'Site şu an ödeme almaz ve satışa taraf olmaz.'=>'Ce site n’encaisse aucun paiement et n’est pas partie à la vente.',
 ];
