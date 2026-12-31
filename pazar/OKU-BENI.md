@@ -20,6 +20,7 @@ Yönetim > Toplu ürün yükle. Örnek: `public/assets/urun-sablonu.csv`. Her te
 - kategori: kesici-takim, insert, tutucu, baglama, olcu, toplu, aksesuar, cnc-tezgah, universal
 - durum: sifir, acik-kutu, bilenmis, kullanilmis
 - uretim_yeri: ürünün yapıldığı ülke, Türkçe (Türkiye, Çin, Tayvan...). Boş bırakılabilir ama ön izlemede uyarı çıkar
+- kargo: boş bırakın. Bağlama ve tezgâh kategorileri kendiliğinden ağır sayılır ve ücretsiz kargoya girmez; tek ürünü değiştirmek için `ayri` (ağır) veya `normal` yazın
 - fiyat: yurt içi, **TL ve KDV dahil**; döviz kabul edilmez. ihracat_fiyat: KDV'siz, yalnız yabancı dildeki sayfalarda görünür; boşsa "Fiyat sorun" yazar
 - temin_gun: 0 stokta, 1 ve üzeri siparişle
 

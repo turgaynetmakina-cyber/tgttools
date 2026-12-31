@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // Site sahibinin ürün listesini (CSV) ilanlara çevirir. Eşleşme: kaynak adı + stok kodu.
 
-const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'ihracat_fiyat', 'ihracat_para', 'aciklama', 'baslik_en', 'uretim_yeri'];
+const AKTAR_SUTUN = ['stok_kodu', 'baslik', 'kategori', 'durum', 'marka', 'urun_kodu', 'cap', 'adet', 'fiyat', 'para', 'birim', 'temin_gun', 'ihracat', 'ihracat_fiyat', 'ihracat_para', 'aciklama', 'baslik_en', 'uretim_yeri', 'kargo'];
 
 /** @return array{0: list<array>, 1: list<string>} satırlar ve hatalar */
 function aktar_oku(string $dosya): array
@@ -35,6 +35,8 @@ function aktar_oku(string $dosya): array
         if (!isset(DURUMLAR[$x['durum']])) $h[] = 'durum geçersiz';
         if ($para !== 'TRY') $h[] = 'para TL olmalı; döviz fiyatını ihracat_fiyat ve ihracat_para sütunlarına yazın';
         $mense = '';
+        $kargo = sade($x['kargo']);
+        if (!in_array($kargo, ['', 'ayri', 'normal'], true)) $h[] = 'kargo boş, ayri veya normal olmalı';
         if ($x['uretim_yeri'] !== '') {
             foreach (MENSELER as $k => $u) if (sade($x['uretim_yeri']) === sade($u) || strtoupper($x['uretim_yeri']) === $k) $mense = $k;
             if ($mense === '') $h[] = 'uretim_yeri tanınmadı; ülke adını Türkçe yazın';
@@ -51,7 +53,7 @@ function aktar_oku(string $dosya): array
         if ($h) { $hata[] = "Satır $no ({$x['stok_kodu']}): " . implode('; ', $h); continue; }
         $satirlar[] = ['stok_kod' => $x['stok_kodu'], 'baslik' => $x['baslik'], 'baslik_en' => mb_substr($x['baslik_en'], 0, 160), 'kategori' => $x['kategori'], 'durum_urun' => $x['durum'],
             'marka' => mb_substr($x['marka'], 0, 80), 'kod' => mb_substr($x['urun_kodu'], 0, 80), 'cap' => $cap, 'adet' => (int) $x['adet'], 'fiyat' => $fiyat, 'para' => $para, 'birim' => $birim, 'ihr_fiyat' => $ihrFiyat, 'ihr_para' => $ihrPara,
-            'temin' => (int) $temin, 'ihracat' => in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) ? 1 : 0, 'aciklama' => mb_substr($x['aciklama'], 0, 5000), 'mense' => $mense];
+            'temin' => (int) $temin, 'ihracat' => in_array(sade($x['ihracat']), ['1', 'evet', 'e', 'x'], true) ? 1 : 0, 'aciklama' => mb_substr($x['aciklama'], 0, 5000), 'mense' => $mense, 'agir' => $kargo === 'ayri' || ($kargo === '' && in_array($x['kategori'], AGIR, true)) ? 1 : 0];
         if (count($satirlar) > 5000) return [[], ['Bir dosyada en fazla 5000 ürün olabilir.']];
     }
     if (!$satirlar && !$hata) $hata[] = 'Dosyada ürün yok.';

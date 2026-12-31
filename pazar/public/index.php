@@ -186,7 +186,7 @@ case 'ilan':
 </div><div>
   <h1 dir="auto"><?= e(baslik($i)) ?></h1>
   <p class="fiyat buyuk"><?= e(fiyat_yaz($i)) ?></p><?php if (vitrin_fiyat($i)['fiyat'] !== null): ?><p class="soluk"><?= t($i['birim'] === 'adet' ? 'Adet fiyatı, KDV dahil' : 'Tamamı için, KDV dahil') ?><?php if ($i['birim'] === 'toplam' && $i['adet'] > 1): $bol = fn($x) => $x === null ? null : $x / $i['adet']; ?><?= dil() === 'tr' ? '. ' : ' ' ?><?= e(t('Adedi yaklaşık %s.', fiyat_yaz(['fiyat' => $bol($i['fiyat']), 'ihr_fiyat' => $bol($i['ihr_fiyat'])] + $i))) ?><?php endif ?></p>
-  <?php if (dil() === 'tr'): ?><p class="soluk"><?php if ($i['ev'] && ($kb = (int) ayar('kargo_bizden')) > 0): $kb = number_format($kb, 0, ',', '.'); ?><b>KDV dahil <?= $kb ?> TL ve üzeri siparişte Türkiye içi kargo bizden.</b> Altındaki siparişte kargo alıcıya aittir.<?php else: ?>Kargo hariçtir.<?php endif; if ($i['fiyat_tarih']): ?> Fiyat <?= date('d.m.Y', (int) $i['fiyat_tarih']) ?> tarihinden beri geçerlidir.<?php endif ?> Stok ve toplam tutar satıcının yazılı teyidiyle kesinleşir.</p><?php endif; endif ?>
+  <?php if (dil() === 'tr'): ?><p class="soluk"><?php if ($i['ev'] && $i['agir'] && (int) ayar('kargo_bizden') > 0): ?>Ağır ürün: kargo hariçtir, siparişten önce ayrıca bildirilir. Ücretsiz kargo tutarına sayılmaz.<?php elseif ($i['ev'] && ($kb = (int) ayar('kargo_bizden')) > 0): $kb = number_format($kb, 0, ',', '.'); ?><b>KDV dahil <?= $kb ?> TL ve üzeri siparişte Türkiye içi kargo bizden.</b> Altındaki siparişte kargo alıcıya aittir. Mengene gibi ağır ürünler bu kurala girmez.<?php else: ?>Kargo hariçtir.<?php endif; if ($i['fiyat_tarih']): ?> Fiyat <?= date('d.m.Y', (int) $i['fiyat_tarih']) ?> tarihinden beri geçerlidir.<?php endif ?> Stok ve toplam tutar satıcının yazılı teyidiyle kesinleşir.</p><?php endif; endif ?>
   <table><?php foreach ($satir as $k => $t): ?><tr><th scope="row"><?= t($k) ?></th><td dir="auto"><?= e($t) ?></td></tr><?php endforeach ?></table>
   <?php if (dil() !== 'tr'): ?><p class="soluk"><?= t('Açıklama satıcının dilindedir.') ?></p><?php if (!$i['ihracat']): ?><p class="uyari"><?= t('Bu satıcı yurt dışına satış belirtmemiş; önce sorun.') ?></p><?php endif; endif ?>
   <p class="aciklama" dir="auto"><?= nl2br(e($i['aciklama'])) ?></p>
@@ -396,6 +396,7 @@ case 'panel':
                     sorgu('INSERT INTO ilan (baslik, kategori, durum_urun, marka, kod, cap, adet, fiyat, para, ihracat, aciklama, baslik_en, yil, birim, ihr_fiyat, ihr_para, mense, sahip, sahip_vkn, ara, firma_id, kayit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$d, $f['id'], time()]);
                     $id = (int) db()->lastInsertId();
                 }
+                if (!$i || $i['kategori'] !== $d[1]) sorgu('UPDATE ilan SET agir = ? WHERE id = ?', [in_array($d[1], AGIR, true) ? 1 : 0, $id]);
                 gecmis_yaz($id);
                 $fh = foto_kaydet($id, $_FILES['foto'] ?? []);
                 if (!$ayni) eposta((string) ayar('yonetici_eposta'), 'Onay bekleyen ilan: ' . $d[0], ayar('site_url') . '/yonetim');

@@ -22,6 +22,8 @@ const BIRIMLER = ['toplam' => 'Tamamı için', 'adet' => 'Adet fiyatı'];
 const PARALAR = ['TRY' => 'TL', 'USD' => '$', 'EUR' => '€']; // yurt içi fiyat yalnız TL; döviz yalnız ihracat fiyatında
 // Malın üretildiği ülke (markanın ülkesi değil).
 const MENSELER = ['TR' => 'Türkiye', 'DE' => 'Almanya', 'US' => 'ABD', 'AT' => 'Avusturya', 'BE' => 'Belçika', 'GB' => 'Birleşik Krallık', 'BR' => 'Brezilya', 'BG' => 'Bulgaristan', 'CZ' => 'Çekya', 'CN' => 'Çin', 'DK' => 'Danimarka', 'FI' => 'Finlandiya', 'FR' => 'Fransa', 'KR' => 'Güney Kore', 'IN' => 'Hindistan', 'NL' => 'Hollanda', 'HK' => 'Hong Kong', 'ES' => 'İspanya', 'IL' => 'İsrail', 'SE' => 'İsveç', 'CH' => 'İsviçre', 'IT' => 'İtalya', 'JP' => 'Japonya', 'LI' => 'Lihtenştayn', 'LU' => 'Lüksemburg', 'HU' => 'Macaristan', 'MX' => 'Meksika', 'PL' => 'Polonya', 'PT' => 'Portekiz', 'RO' => 'Romanya', 'RU' => 'Rusya', 'RS' => 'Sırbistan', 'SK' => 'Slovakya', 'SI' => 'Slovenya', 'TW' => 'Tayvan', 'TH' => 'Tayland', 'UA' => 'Ukrayna', 'VN' => 'Vietnam'];
+// Bu kategoriler ağır sayılır: ücretsiz kargo kuralına girmez. Listede kargo sütunu bunu ürün bazında değiştirir.
+const AGIR = ['baglama', 'cnc-tezgah', 'universal'];
 const KOSUL_TARIH = '30.12.2026'; // kullanım koşulları değişince güncelleyin
 const MESAJ_SURE = 365 * 86400; // alıcı mesajı bu süreden sonra silinir; KVKK metni bununla aynı olmalı
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
@@ -113,7 +115,7 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             ihracat INT NOT NULL DEFAULT 0, aciklama TEXT NOT NULL, ara TEXT NOT NULL,
             birim VARCHAR(10) NOT NULL DEFAULT 'toplam', ihr_fiyat DECIMAL(14,2) NULL, ihr_para VARCHAR(3) NOT NULL DEFAULT 'USD', temin INT NOT NULL DEFAULT 0, kaynak VARCHAR(40) NOT NULL DEFAULT '', stok_kod VARCHAR(80) NOT NULL DEFAULT '',
             durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', ret_neden VARCHAR(400) NOT NULL DEFAULT '',
-            mense VARCHAR(2) NOT NULL DEFAULT '', sahip VARCHAR(200) NOT NULL DEFAULT '', sahip_vkn VARCHAR(11) NOT NULL DEFAULT '', fiyat_tarih INT NULL, ilk_yayin INT NULL,
+            mense VARCHAR(2) NOT NULL DEFAULT '', sahip VARCHAR(200) NOT NULL DEFAULT '', sahip_vkn VARCHAR(11) NOT NULL DEFAULT '', agir INT NOT NULL DEFAULT 0, fiyat_tarih INT NULL, ilk_yayin INT NULL,
             kayit INT NOT NULL, yayin INT NULL, FOREIGN KEY (firma_id) REFERENCES firma(id))",
         "CREATE TABLE IF NOT EXISTS gecmis (id $id, ilan_id INT NOT NULL, baslik VARCHAR(160) NOT NULL, adet INT NOT NULL, birim VARCHAR(10) NOT NULL, fiyat DECIMAL(14,2) NULL, para VARCHAR(3) NOT NULL,
             durum VARCHAR(20) NOT NULL, kayit INT NOT NULL, FOREIGN KEY (ilan_id) REFERENCES ilan(id))",

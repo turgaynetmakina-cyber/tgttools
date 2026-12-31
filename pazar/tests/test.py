@@ -130,13 +130,14 @@ try:
     yuk(B.replace('aciklama', 'alis_fiyati;aciklama') + S1); ok('alış fiyatı sütunu reddedilir', y.kod == 422 and 'alis_fiyati' in y.t)
     yuk(B + S1.replace(';TL;', ';USD;')); ok('dövizli yurt içi fiyat reddedilir', y.kod == 422 and 'para TL olmalı' in y.t)
     yuk(B.replace('aciklama', 'uretim_yeri;aciklama') + S1.replace('evet;', 'evet;Atlantis;')); ok('bilinmeyen üretim yeri reddedilir', 'uretim_yeri tanınmadı' in y.t)
+    yuk(B.replace('aciklama', 'kargo;aciklama') + S1.replace('evet;', 'evet;bedava;')); ok('geçersiz kargo değeri reddedilir', 'kargo boş, ayri' in y.t)
     yuk(B + S1 + S1); ok('yinelenen stok kodu reddedilir', 'iki kez' in y.t)
     yuk(('\ufeff' + B + S1 + S2)); z.al('/ilanlar?q=stok'); ok('kontrol adımı yayınlamaz', '<b>2</b> yeni ilan' in y.t and 'K-1' in y.t and 'freze stok' not in z.t)
     y.post(A, {'islem': 'yayinla'}); ok('liste yayınlanır', '2 yeni ilan yayında' in y.t)
     z.al('/ilanlar?q=freze+stok'); ok('stok ürünü adet fiyatıyla görünür', '1.250,50 TL <small>/ adet' in z.t and 'Siparişle' not in z.t)
     z.al('/ilanlar?q=hassas+mengene'); ok('tedarik ürününde süre yazar', 'Siparişle, yaklaşık 10 iş günü' in z.t); no = re.search(r'/ilan/(\d+)', z.t)[1]
     z.al('/ilan/' + no); ok('kaynak adı sitede görünmez', z.kod == 200 and 'kaynak' not in z.t)
-    ok('kendi ilanında kargo kuralı', '5.000 TL ve üzeri siparişte' in z.t);
+    ok('ağır üründe kargo ayrı', 'Ağır ürün: kargo hariçtir' in z.t and 'siparişte Türkiye içi' not in z.t); z.al('/ilanlar?q=freze+stok'); z.al(re.search(r'/ilan/\d+', z.t)[0]); ok('kendi ilanında kargo kuralı', '5.000 TL ve üzeri siparişte' in z.t);
     y.post(A, {'islem': 'foto'}, foto=[('K-2.jpg', jpg), ('K-2_2.jpg', jpg), ('YOK.jpg', jpg)]); z.al('/ilan/' + no); ok('fotoğraf stok koduyla eşleşir', 'YOK.jpg' in y.t and len(re.findall('<img', z.t)) == 2)
     yuk((B + S1.replace('1.250,50', '999')).encode('cp1254', 'replace'), durdur='1'); ok('güncelleme önizlemesi', '<b>1</b> güncelleme, <b>1</b> durdurulacak' in y.t)
     y.post(A, {'islem': 'yayinla'}); z.al('/ilan/' + no); ok('listeden düşen ürün durur', z.kod == 404); z.al('/ilanlar?q=freze+stok'); ok('fiyat güncellenir', '999 TL' in z.t and '>1 ilan<' in z.t)
