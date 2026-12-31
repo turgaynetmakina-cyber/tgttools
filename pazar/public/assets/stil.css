@@ -58,7 +58,7 @@ details{margin-top:24px}summary{cursor:pointer;color:var(--soluk);margin-bottom:
 h1,h2,.marka,.imza,.fiyat,.yazi .fiyat{font-family:var(--baslik)}h1{font-size:2.1rem;font-weight:700}h2{font-size:1.55rem;font-weight:700;line-height:1.2}
 [dir=rtl]{--baslik:"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif}
 .ikon{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
-header{background:var(--lacivert)}.marka{display:flex;align-items:center;gap:9px;font-size:1.6rem}.marka .ikon{color:var(--altin);stroke-width:3}
+header{background:var(--lacivert)}.marka{display:flex;align-items:center;gap:9px;font-size:1.6rem}.logo{width:38px;height:38px;fill:currentColor;flex:none}.logo .raf{fill:var(--altin)}.marka .raf{color:var(--altin)}
 .diller{background:#fff}.diller .en{padding-block:0}nav.diller a:not(.dugme){color:var(--soluk);padding:5px 0;font-size:.86rem}
 .dugme{border-radius:6px}.dugme:active{transform:translateY(1px)}.kart a,.talepler li,.satici,.bos,input,select,textarea,.bildirim,.uyari,.hatalar{border-radius:6px}
 .acilis{background:var(--lacivert);color:#fff;max-width:none;margin:-14px 0 0;padding:46px 0 48px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:44px;align-items:center;box-shadow:0 0 0 100vmax var(--lacivert);clip-path:inset(0 -100vmax)}

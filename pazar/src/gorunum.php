@@ -19,6 +19,7 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <?php if (count($es) > 1): foreach ($es + ['x-default' => $es['en']] as $k => $x): ?><link rel="alternate" hreflang="<?= $k ?>" href="<?= e(ayar('site_url') . $x) ?>">
 <?php endforeach; endif; endif ?>
 <link rel="icon" href="/assets/simge.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/simge-180.png">
 <meta name="theme-color" content="#0f2a47">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="<?= $ad ?>">
@@ -33,7 +34,7 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
 <?php if (cevrilir()): ?><nav class="diller" aria-label="<?= t('Dil') ?>"><div class="en"><span class="vitrin"><?= t('Yurt içi satış: fiyatlar KDV dahil') ?></span><?php foreach (DILLER as $k => $x): ?><a href="<?= e(u(cevrilir(), $k) . '?' . http_build_query(['dil' => $k] + $_GET)) ?>" rel="nofollow" lang="<?= $k ?>"<?= $k === dil() ? ' aria-current="true"' : '' ?>><?= $x ?></a><?php endforeach ?></div></nav><?php endif ?>
 <?php if (dil() === 'tr' && cevrilir() && !$f && ($o = ulke_oneri()) !== '' && (!esler() || isset(esler()[$o]))): ?><p class="serit" lang="<?= $o ?>" dir="<?= $o === 'ar' ? 'rtl' : 'ltr' ?>"><a href="<?= e(u(cevrilir(), $o)) ?>?dil=<?= $o ?>" rel="nofollow"><?= ['en' => 'Buying from outside Türkiye? See export prices in English', 'fr' => 'Vous achetez hors de Turquie ? Voir les prix export en français', 'ar' => 'تشتري من خارج تركيا؟ اعرض أسعار التصدير بالعربية'][$o] ?></a></p><?php endif ?>
 <header><div class="en">
-  <a class="marka" href="<?= u('/') ?>"><?= ikon('insert') ?><?= $ad ?></a>
+  <a class="marka" href="<?= u('/') ?>"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path class="raf" d="M5 8h38v7H5z"/><path d="M17 18h14v3.5L17 28zM17 31.5 31 25v6l-14 6.5zM17 41l14-6.5V41l-2 2H17z"/></svg><span dir="ltr"><?= str_replace('ToolRaf', 'Tool<span class="raf">Raf</span>', $ad) ?></span></a>
   <nav aria-label="<?= t('Ana menü') ?>">
     <a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a>
     <a href="<?= u('/arananlar') ?>"><?= t('Arananlar') ?></a>
