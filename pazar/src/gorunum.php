@@ -37,6 +37,7 @@ function sayfa(string $baslik, string $govde, string $aciklama = ''): never
   <nav aria-label="<?= t('Ana menü') ?>">
     <a href="<?= u('/ilanlar') ?>"><?= t('İlanlar') ?></a>
     <a href="<?= u('/arananlar') ?>"><?= t('Arananlar') ?></a>
+    <?php if (dil() === 'tr'): ?><a href="/hizmet">Bileme</a><?php endif ?>
     <?php if (dil() !== 'tr'): ?><?php elseif ($f): ?>
       <?php if ($f['yonetici']): ?><a href="/yonetim">Yönetim</a><?php endif ?>
       <a href="/panel">Firmam</a>
@@ -107,7 +108,7 @@ function secim(string $ad, string $etiket, array $s, mixed $secili, string $bos 
 function talep(array $t, bool $satici): string
 {
     $yer = $t['ulke'] !== '' ? ', ' . $t['ulke'] : '';
-    return '<li><p class="soluk">' . e(t(KATEGORILER[$t['kategori']])) . e($yer) . '</p><h3 dir="auto">' . e($t['baslik']) . '</h3><p dir="auto">' . nl2br(e($t['metin'])) . '</p>'
+    return '<li><p class="soluk">' . e($t['hizmet'] !== '' ? HIZMETLER[$t['hizmet']] . ' teklifi' : t(KATEGORILER[$t['kategori']])) . e($yer) . '</p><h3 dir="auto">' . e($t['baslik']) . '</h3><p dir="auto">' . nl2br(e($t['metin'])) . '</p>'
         . ($t['butce'] !== '' ? '<p><b>' . t('Bütçe') . ':</b> <bdi>' . e($t['butce']) . '</bdi></p>' : '')
         . ($satici ? '<p class="iletisim"><b>' . t('Kimden') . ':</b> ' . e(trim($t['ad'] . ' ' . $t['firma'])) . ', <bdi>' . e($t['iletisim']) . '</bdi></p>' : '') . '</li>';
 }

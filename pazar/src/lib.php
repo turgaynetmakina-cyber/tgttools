@@ -29,6 +29,8 @@ const MESAJ_SURE = 365 * 86400; // alıcı mesajı bu süreden sonra silinir; KV
 const ILAN_DURUM = ['bekliyor' => 'Onay bekliyor', 'yayinda' => 'Yayında', 'ret' => 'Düzeltme istendi', 'pasif' => 'Durduruldu', 'satildi' => 'Satıldı'];
 const TALEP_SURE = 60 * 86400; // "Arıyorum" talebi 60 gün yayında kalır
 const MAX_FOTO = 6;
+// Siteyi işletenin kendi hizmetleri. İstek yalnız yöneticiye gider, hiçbir zaman yayımlanmaz.
+const HIZMETLER = ['bileme' => 'Bileme', 'ozel' => 'Özel takım'];
 // Alıcı sayfaları bu dillerde de açılır: /en, /fr, /ar. Satıcı ve yönetim ekranları Türkçedir.
 const DILLER = ['tr' => 'Türkçe', 'en' => 'English', 'fr' => 'Français', 'ar' => 'العربية'];
 
@@ -126,7 +128,8 @@ function tablolari_kur(PDO $pdo, bool $sqlite): void
             kayit INT NOT NULL, FOREIGN KEY (ilan_id) REFERENCES ilan(id))",
         "CREATE TABLE IF NOT EXISTS talep (id $id, baslik VARCHAR(160) NOT NULL, kategori VARCHAR(30) NOT NULL, butce VARCHAR(60) NOT NULL DEFAULT '',
             metin TEXT NOT NULL, ad VARCHAR(120) NOT NULL, firma VARCHAR(200) NOT NULL DEFAULT '', ulke VARCHAR(60) NOT NULL DEFAULT '',
-            iletisim VARCHAR(190) NOT NULL, kod VARCHAR(64) NOT NULL, durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', kayit INT NOT NULL)",
+            iletisim VARCHAR(190) NOT NULL, kod VARCHAR(64) NOT NULL, durum VARCHAR(20) NOT NULL DEFAULT 'bekliyor', kayit INT NOT NULL,
+            hizmet VARCHAR(20) NOT NULL DEFAULT '')",
         "CREATE TABLE IF NOT EXISTS deneme (id $id, anahtar VARCHAR(190) NOT NULL, zaman INT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS foto (id $id, ilan_id INT NOT NULL, dosya VARCHAR(80) NOT NULL,
             FOREIGN KEY (ilan_id) REFERENCES ilan(id))",

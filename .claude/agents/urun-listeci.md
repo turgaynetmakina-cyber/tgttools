@@ -10,4 +10,4 @@ Ham ürün listesini `pazar/public/assets/urun-sablonu.csv` biçimine çevirirsi
 - Sonunda ham satır sayısını, yazılan ve ayrılan satır sayısını bildir; toplam tutmalı.
 - Korloy, Mülp ve ZZJG ürünleri listelenmez (firma sahibinin kararı, 31.12.2026).
 - İlandaki marka ve üretim yeri, müşteriye giden kutudakiyle aynı olur. Kutusunda başka marka yazan ürünü TGT diye yazma; ayrı listeye koy.
-- TGT kesici uç: üretim yeri Çin. TGT karbür freze ve matkap: Türkiye. Eroğlu: Türkiye. Tutucu TGT markasıyla listelenmez; kutudaki gerçek marka yazılır.
+- TGT kesici uç, karbür şaft ve karbür kater: üretim yeri Çin. TGT karbür freze ve matkap: Türkiye. Eroğlu: Türkiye. Başka tutucu TGT adıyla listelenmez; kutudaki gerçek marka yazılır.
